@@ -77,38 +77,149 @@ class PDFStatementParser:
         Returns:
             DataFrame with parsed transactions
         """
+        transactions = None
+        
+        # Strategy 1: PyMuPDF (New, robust table extraction)
+        try:
+            print("Attempting parsing with PyMuPDF...")
+            transactions = self._parse_with_pymupdf(pdf_file, password)
+        except Exception as e:
+            print(f"PyMuPDF failed: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        # Strategy 2: pdfplumber (Legacy table extraction)
+        if transactions is None or transactions.empty:
+            try:
+                print("Attempting parsing with pdfplumber...")
+                transactions = self._parse_with_pdfplumber(pdf_file, password)
+            except Exception as e:
+                print(f"pdfplumber failed: {e}")
+                
+        # Strategy 3: Text fallback
+        if transactions is None or transactions.empty:
+            try:
+                print("Attempting parsing with PyPDF2 (Text)...")
+                transactions = self._parse_with_pypdf2(pdf_file, password)
+            except Exception as e:
+                print(f"PyPDF2 failed: {e}")
+        
+        if transactions is None or transactions.empty:
+            raise ValueError("Could not extract transactions from PDF")
+        
+        return self._clean_transactions(transactions)
+
+    def _parse_with_pymupdf(self, pdf_file, password=None):
+        """Parse using PyMuPDF (fitz) - often faster and better at table detection"""
+        # Lazy import to avoid hard dependency if not installed
+        try:
+            import fitz
+            import pandas as pd
+        except ImportError:
+            print("PyMuPDF not installed.")
+            return None
+            
         try:
             pdf_file.seek(0)
+            file_bytes = pdf_file.read()
+            doc = fitz.open(stream=file_bytes, filetype="pdf")
             
-            # Handle password if provided
-            if password:
-                reader = PdfReader(pdf_file)
-                if reader.is_encrypted:
-                    decrypt_result = reader.decrypt(password)
-                    if decrypt_result == 0:
+            if doc.needs_pass:
+                if password:
+                    res = doc.authenticate(password)
+                    if not res:
                         raise ValueError("Incorrect password")
-                pdf_file.seek(0)
+                else:
+                    raise ValueError("Password required")
             
-            # Try pdfplumber for better table extraction
-            transactions = self._parse_with_pdfplumber(pdf_file, password)
+            all_dfs = []
             
-            if transactions is None or transactions.empty:
-                # Fallback to PyPDF2 text extraction
-                transactions = self._parse_with_pypdf2(pdf_file, password)
+            last_valid_headers = None
             
-            if transactions is None or transactions.empty:
-                raise ValueError("Could not extract transactions from PDF")
+            print(f"PyMuPDF: Processing {len(doc)} pages...")
             
-            return self._clean_transactions(transactions)
+            for page_num, page in enumerate(doc):
+                # Find tables
+                tabs = page.find_tables()
+                
+                if tabs.tables:
+                    print(f"   Page {page_num+1}: Found {len(tabs.tables)} tables")
+                    for i, tab in enumerate(tabs.tables):
+                        try:
+                            df = tab.to_pandas()
+                            
+                            # Clean up headers if they look like row numbers or junk (like "Col0", "0", "1")
+                            cols_are_generic = False
+                            if all(isinstance(c, int) for c in df.columns) or \
+                               all(str(c).isdigit() for c in df.columns) or \
+                               all(str(c).startswith('Col') for c in df.columns):
+                                cols_are_generic = True
+                            
+                            if cols_are_generic:
+                                # If first row looks like a header (has strings), promote it
+                                # Heuristic: if first row has 'Date' or 'Amount'
+                                if not df.empty:
+                                    first_row = df.iloc[0].astype(str).str.lower().tolist()
+                                    if any('date' in c for c in first_row) or any('amount' in c for c in first_row):
+                                        new_header = df.iloc[0].tolist()
+                                        
+                                        # Deduplicate headers if necessary (handle default empty strings etc)
+                                        if len(new_header) != len(set(new_header)):
+                                            from collections import Counter
+                                            counts = Counter()
+                                            deduped = []
+                                            for h in new_header:
+                                                h_str = str(h) # Ensure string
+                                                counts[h_str] += 1
+                                                if counts[h_str] > 1:
+                                                    deduped.append(f"{h_str}_{counts[h_str]}")
+                                                else:
+                                                    deduped.append(h_str)
+                                            new_header = deduped
+                                            
+                                        df = df[1:]
+                                        df.columns = new_header
+                                        # Reset index
+                                        df = df.reset_index(drop=True)
+                                        cols_are_generic = False # Now valid
+                            
+                            # If we still have generic columns, try to use previous headers
+                            if cols_are_generic and last_valid_headers is not None:
+                                if len(df.columns) == len(last_valid_headers):
+                                    df.columns = last_valid_headers
+                                    cols_are_generic = False
+                            
+                            # Save valid headers for future
+                            if not cols_are_generic:
+                                last_valid_headers = df.columns.tolist()
+                            
+                            all_dfs.append(df)
+                        except Exception as e:
+                            print(f"Error converting table {i} on page {page_num}: {e}")
+            
+            if not all_dfs:
+                return None
+                
+            # Merge all
+            combined = pd.concat(all_dfs, ignore_index=True)
+            print(f"PyMuPDF: Combined into {len(combined)} rows")
+            
+            # Standardize columns
+            return self._standardize_columns(combined)
             
         except Exception as e:
-            raise ValueError(f"Error parsing PDF: {str(e)}")
+            print(f"PyMuPDF error: {e}")
+            return None
+        finally:
+            if 'doc' in locals():
+                doc.close()
     
     def _parse_with_pdfplumber(self, pdf_file, password=None):
         """Parse PDF using pdfplumber for better table extraction"""
         try:
             pdf_file.seek(0)
             all_transactions = []
+            last_valid_headers = None
             
             with pdfplumber.open(pdf_file, password=password) as pdf:
                 for page_num, page in enumerate(pdf.pages):
@@ -137,7 +248,26 @@ class PDFStatementParser:
                                 print(f"Row {i}: {table[i]}")
                             
                             # Convert to DataFrame
-                            df = pd.DataFrame(table[1:], columns=table[0])
+                            # Check if the first row is a header or data
+                            # Heuristic: Check if first col of first row is a date
+                            import re
+                            first_row_is_data = False
+                            if last_valid_headers is not None and len(table[0]) == len(last_valid_headers):
+                                # Check if ANY of the first 3 cells looks like a date
+                                # (Because col 0 might be S.No)
+                                for cell_idx in range(min(3, len(table[0]))):
+                                    cell_val = str(table[0][cell_idx]).strip()
+                                    if re.match(r'\d{2}[-/\.]\d{2}[-/\.]\d{2,4}', cell_val):
+                                        first_row_is_data = True
+                                        break
+                            
+                            if first_row_is_data:
+                                print(f"   ℹ️  First row looks like data (found date). Using previous headers.")
+                                df = pd.DataFrame(table, columns=last_valid_headers)
+                            else:
+                                if last_valid_headers:
+                                     print(f"   ❓ Header mismatch or no date found. Row[0]: {table[0]}")
+                                df = pd.DataFrame(table[1:], columns=table[0])
                             
                             print(f"\nDataFrame shape: {df.shape}")
                             print(f"DataFrame columns: {list(df.columns)}")
@@ -151,9 +281,19 @@ class PDFStatementParser:
                                 print(f"First 3 rows:\n{df.head(3)}")
                                 
                                 # Check if this looks like a transaction table
+                                is_valid = False
                                 if self._is_transaction_table(df):
+                                    is_valid = True
+                                elif first_row_is_data and last_valid_headers is not None:
+                                    # If we forced headers, trust it if dimensions match
+                                    is_valid = True
+                                
+                                if is_valid:
                                     print("✅ This looks like a transaction table!")
                                     all_transactions.append(df)
+                                    # Save headers for future tables
+                                    if not first_row_is_data:
+                                        last_valid_headers = list(df.columns)
                                 else:
                                     print("❌ Not a transaction table, skipping")
                             else:
@@ -204,10 +344,20 @@ class PDFStatementParser:
         # Check for common transaction table headers
         headers = [str(col).lower() for col in df.columns]
         
-        required_keywords = ['date', 'particulars', 'amount']
-        matches = sum(1 for keyword in required_keywords 
-                     if any(keyword in header for header in headers))
+        # Define keyword groups
+        keyword_groups = {
+            'date': ['date'],
+            'description': ['particulars', 'narration', 'description', 'remarks', 'details'],
+            'amount': ['amount', 'debit', 'credit', 'deposit', 'withdrawal', 'dr', 'cr', 'balance']
+        }
         
+        # Count how many groups have at least one match
+        matches = 0
+        for group, keywords in keyword_groups.items():
+            if any(k in h for k in keywords for h in headers):
+                matches += 1
+                
+        # print(f"   🔍 Table Validation: {matches} keyword matches found in {headers}")
         return matches >= 2
     
     def _standardize_columns(self, df):
@@ -632,6 +782,9 @@ class PDFStatementParser:
         
         print(f"Cleaning transactions. Columns: {list(df.columns)}")
         print(f"First few rows before cleaning:\n{df.head(3)}")
+        
+        # Deduplicate columns (keep first)
+        df = df.loc[:, ~df.columns.duplicated()]
         
         # Remove empty rows
         df = df.dropna(how='all')
