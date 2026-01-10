@@ -72,8 +72,15 @@ logger.info(f"📝 Application logs: {os.path.abspath('logs/app.log')}")
 logger.info(f"📝 Error logs: {os.path.abspath('logs/errors.log')}")
 logger.info(f"📝 SQL logs: {os.path.abspath('logs/sql.log')} (when DEBUG_SQL=true)")
 
+# Get the parent directory (project root) for templates and static files
+import pathlib
+PROJECT_ROOT = pathlib.Path(__file__).parent.parent
+TEMPLATES_DIR = PROJECT_ROOT / 'templates'
+STATIC_DIR = PROJECT_ROOT / 'static'
 
-app = Flask(__name__)
+app = Flask(__name__, 
+            template_folder=str(TEMPLATES_DIR),
+            static_folder=str(STATIC_DIR))
 CORS(app)  # Enable CORS for API requests
 
 # Register blueprints
