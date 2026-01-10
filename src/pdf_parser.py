@@ -148,11 +148,18 @@ class PDFStatementParser:
                         try:
                             df = tab.to_pandas()
                             
+                            # PyMuPDF sometimes creates extra columns from wrapped text
+                            # Keep only expected columns (typically 8 for bank statements)
+                            expected_col_count = 8
+                            if len(df.columns) > expected_col_count:
+                                df = df.iloc[:, :expected_col_count]
+                            
                             # Clean up headers if they look like row numbers or junk (like "Col0", "0", "1")
+                            # Check if ANY column looks like a generic placeholder
                             cols_are_generic = False
                             if all(isinstance(c, int) for c in df.columns) or \
                                all(str(c).isdigit() for c in df.columns) or \
-                               all(str(c).startswith('Col') for c in df.columns):
+                               any(str(c).startswith('Col') for c in df.columns):
                                 cols_are_generic = True
                             
                             if cols_are_generic:
@@ -203,6 +210,46 @@ class PDFStatementParser:
             # Merge all
             combined = pd.concat(all_dfs, ignore_index=True)
             print(f"PyMuPDF: Combined into {len(combined)} rows")
+            
+            # Merge continuation rows (rows without dates are continuations of previous transaction)
+            # Find the date column (usually column index 2 = "Transaction Date")
+            date_col_idx = 2  # Transaction Date is typically 3rd column
+            narration_col_idx = 4  # Transaction Remarks is typically 5th column
+            
+            if len(combined.columns) > max(date_col_idx, narration_col_idx):
+                date_col = combined.columns[date_col_idx]
+                narr_col = combined.columns[narration_col_idx]
+                
+                merged_rows = []
+                current_row = None
+                
+                for idx, row in combined.iterrows():
+                    date_val = row.iloc[date_col_idx]
+                    
+                    # Check if this is a main transaction row (has a date)
+                    has_date = pd.notna(date_val) and str(date_val).strip() != '' and \
+                               any(c.isdigit() for c in str(date_val))
+                    
+                    if has_date:
+                        # Save previous row if exists
+                        if current_row is not None:
+                            merged_rows.append(current_row)
+                        current_row = row.copy()
+                    else:
+                        # This is a continuation row - merge narration
+                        if current_row is not None:
+                            narr_val = row.iloc[narration_col_idx]
+                            if pd.notna(narr_val) and str(narr_val).strip():
+                                current_narr = str(current_row.iloc[narration_col_idx]) if pd.notna(current_row.iloc[narration_col_idx]) else ''
+                                current_row.iloc[narration_col_idx] = current_narr + ' ' + str(narr_val).strip()
+                
+                # Don't forget the last row
+                if current_row is not None:
+                    merged_rows.append(current_row)
+                
+                if merged_rows:
+                    combined = pd.DataFrame(merged_rows)
+                    print(f"PyMuPDF: After merging continuations: {len(combined)} rows")
             
             # Standardize columns
             return self._standardize_columns(combined)
@@ -787,7 +834,9 @@ class PDFStatementParser:
         df = df.loc[:, ~df.columns.duplicated()]
         
         # Remove empty rows
+        print(f"   📊 After dedup columns: {len(df)} rows")
         df = df.dropna(how='all')
+        print(f"   📊 After dropna(all): {len(df)} rows")
         
         # Ensure required columns exist
         required_cols = ['Date', 'Narration']
@@ -803,7 +852,9 @@ class PDFStatementParser:
         if 'Date' in df.columns:
             df['Date'] = df['Date'].astype(str).str.strip()
             # Filter out header rows and invalid dates
+            before_date_filter = len(df)
             df = df[df['Date'].str.match(r'\d{2}[-/\.]\d{2}[-/\.]\d{2,4}', na=False)]
+            print(f"   📊 After date regex filter: {len(df)} rows (removed {before_date_filter - len(df)})") 
         
         # Clean amount columns - AGGRESSIVE empty cell handling
         for col in ['Withdrawal', 'Deposit', 'Balance', 'Amount']:
@@ -870,7 +921,9 @@ class PDFStatementParser:
             raise ValueError("No amount columns found in transaction data")
         
         # Filter out rows with zero amounts (likely header repeats or empty rows)
+        before_amount_filter = len(df)
         df = df[df['Amount'] > 0]
+        print(f"   📊 After Amount > 0 filter: {len(df)} rows (removed {before_amount_filter - len(df)})")
         
         print(f"After type assignment:\n{df[['Date', 'Type', 'Amount', 'Withdrawal', 'Deposit']].head(3)}")
         
