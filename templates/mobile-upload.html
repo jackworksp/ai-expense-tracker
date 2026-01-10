@@ -776,6 +776,11 @@ Date,Description,Debit,Credit,Balance
 
             selectedFile = file;
             
+            // Hide upload area and paste section to clean up UI
+            document.getElementById('uploadArea').style.display = 'none';
+            document.getElementById('pasteSection').style.display = 'none';
+            // Also hide the "OR" separators if we can identify them, but simpler is just hiding the big blocks
+            
             // Show file preview
             document.getElementById('fileName').textContent = file.name;
             document.getElementById('fileSize').textContent = formatFileSize(file.size);
@@ -797,6 +802,11 @@ Date,Description,Debit,Credit,Balance
         function removeFile() {
             selectedFile = null;
             document.getElementById('fileInput').value = '';
+            
+            // Show upload area and paste section again
+            document.getElementById('uploadArea').style.display = 'block';
+            document.getElementById('pasteSection').style.display = 'block';
+            
             document.getElementById('filePreview').classList.remove('show');
             document.getElementById('uploadBtn').disabled = true;
             document.getElementById('statusMessage').style.display = 'none';
