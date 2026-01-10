@@ -385,9 +385,18 @@ class PDFStatementParser:
                 continue
             
             # Check for section headers
-            if 'PARTICULARS' in line.upper() and ('DEPOSITS' in line.upper() or 'WITHDRAWALS' in line.upper()):
+            upper_line = line.upper()
+            if ('PARTICULARS' in upper_line or 'DESCRIPTION' in upper_line or 'REMARKS' in upper_line) and \
+               ('DEPOSITS' in upper_line or 'WITHDRAWALS' in upper_line or 'DEBIT' in upper_line or 'CREDIT' in upper_line or 'DR' in upper_line):
                 in_transaction_section = True
                 print(f"✅ Found transaction section header at line {i}: {line}")
+                i += 1
+                continue
+            
+            # Alternative: Date + Debit/Credit check
+            if ('DATE' in upper_line) and ('DEBIT' in upper_line or 'CREDIT' in upper_line) and 'BALANCE' in upper_line:
+                in_transaction_section = True
+                print(f"✅ Found transaction section header (Date variant) at line {i}: {line}")
                 i += 1
                 continue
             
