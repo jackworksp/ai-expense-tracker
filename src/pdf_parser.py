@@ -239,16 +239,19 @@ class PDFStatementParser:
             for idx, col in enumerate(df.columns):
                 col_lower_str = col.lower().strip()
                 
-                # Position 0: Usually DATE
-                if idx == 0 and 'date' in col_lower_str:
-                    new_columns[col] = 'Date'
+                # DATE
+                if 'date' in col_lower_str:
+                    # Avoid 'Value Date' if possible, unless it's the only one? 
+                    # For now, map 'Transaction Date' or just 'Date'
+                    if 'value' not in col_lower_str:
+                        new_columns[col] = 'Date'
                 
-                # Position 1: Usually MODE or Transaction Details (can skip if MODE)
+                # Position 1: Usually MODE (skip)
                 elif idx == 1 and 'mode' in col_lower_str:
                     new_columns[col] = 'Mode'
                 
-                # PARTICULARS/Narration - look for this specifically
-                elif 'particular' in col_lower_str or 'description' in col_lower_str or 'narration' in col_lower_str:
+                # PARTICULARS/Narration/Remarks
+                elif any(k in col_lower_str for k in ['particular', 'description', 'narration', 'remarks']):
                     new_columns[col] = 'Narration'
                 
                 # DEPOSITS/CREDIT - MUST come before BALANCE in position
