@@ -721,12 +721,26 @@ class PDFStatementParser:
         
         print(f"After type assignment:\n{df[['Date', 'Type', 'Amount', 'Withdrawal', 'Deposit']].head(3)}")
         
-        # Convert dates to datetime
-        df['Date'] = pd.to_datetime(df['Date'], format='%d-%m-%Y', errors='coerce')
-        if df['Date'].isna().all():
-            df['Date'] = pd.to_datetime(df['Date'], format='%d/%m/%Y', errors='coerce')
-        if df['Date'].isna().all():
-            df['Date'] = pd.to_datetime(df['Date'], format='%d.%m.%Y', errors='coerce')
+        # Convert dates to datetime - TRY MULTIPLE FORMATS
+        date_strs = df['Date'].copy() # Keep original strings
+        
+        # Try DD-MM-YYYY
+        df['Date'] = pd.to_datetime(date_strs, format='%d-%m-%Y', errors='coerce')
+        
+        # If all failed, try DD/MM/YYYY
+        if df['Date'].isna().all() and not date_strs.empty:
+            print("   ⚠️ DD-MM-YYYY failed, trying DD/MM/YYYY")
+            df['Date'] = pd.to_datetime(date_strs, format='%d/%m/%Y', errors='coerce')
+            
+        # If still failed, try DD.MM.YYYY
+        if df['Date'].isna().all() and not date_strs.empty:
+            print("   ⚠️ DD/MM/YYYY failed, trying DD.MM.YYYY")
+            df['Date'] = pd.to_datetime(date_strs, format='%d.%m.%Y', errors='coerce')
+            
+        # If still failed, try generic parser
+        if df['Date'].isna().all() and not date_strs.empty:
+            print("   ⚠️ Explicit formats failed, trying generic parser")
+            df['Date'] = pd.to_datetime(date_strs, dayfirst=True, errors='coerce')
         
         # Remove rows with invalid dates
         df = df.dropna(subset=['Date'])
