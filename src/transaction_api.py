@@ -950,79 +950,164 @@ def get_categories():
     """Get available categories"""
     return jsonify({'categories': list(CATEGORY_RULES.keys())})
 
-@app.route('/api/stats', methods=['POST'])
-def get_statistics():
-    """Get transaction statistics"""
+class SMSParser:
+    def parse(self, messages):
+        import re
+        import pandas as pd
+        from datetime import datetime
+        
+        parsed = []
+        for msg in messages:
+            body = msg.get('body', '')
+            date_sent = msg.get('date', 0)
+            
+            # Skip non-transactional
+            if not re.search(r'(debited|credited|spent|paid|received|withdraw|purchase|sent|transfer)', body, re.IGNORECASE):
+                continue
+
+            # Extract Amount
+            amt_match = re.search(r'(?:Rs\.?|INR)\s*([\d,]+(?:\.\d{2})?)', body, re.IGNORECASE)
+            amount = 0.0
+            if amt_match:
+                try:
+                    amount = float(amt_match.group(1).replace(',', ''))
+                except: pass
+            
+            # Date
+            dt = datetime.fromtimestamp(int(date_sent)/1000)
+            
+            # Type
+            txn_type = 'Withdrawal'
+            if re.search(r'(credited|received|deposit)', body, re.IGNORECASE):
+                txn_type = 'Deposit'
+            
+            parsed.append({
+                'Date': dt.strftime('%d-%m-%Y'),
+                'Narration': body[:200],
+                'Withdrawal': amount if txn_type == 'Withdrawal' else 0,
+                'Deposit': amount if txn_type == 'Deposit' else 0,
+                'Balance': 0,
+                'chq_ref_no': str(date_sent)
+            })
+            
+        return pd.DataFrame(parsed)
+
+@app.route('/api/parse-sms', methods=['POST'])
+def parse_sms():
+    from .database import SessionLocal, Transaction, UploadSession
+    from .auth import decode_token
+    from datetime import datetime
+    
     try:
-        if 'file' not in request.files:
-            return jsonify({'error': 'No file provided'}), 400
+        data = request.get_json()
+        messages = data.get('messages', [])
         
-        file = request.files['file']
-        filepath = os.path.join('/tmp', file.filename)
-        file.save(filepath)
+        parser = SMSParser()
+        transactions = parser.parse(messages)
         
-        # Parse transactions
-        transactions = processor.parse_bank_statement(filepath)
-        
-        # Calculate statistics
-        stats = {
-            'total_transactions': len(transactions),
-            'total_debit': float(transactions['Withdrawal'].sum()),
-            'total_credit': float(transactions['Deposit'].sum()),
-            'average_transaction': float(transactions['Amount'].mean()),
-            'date_range': {
-                'start': str(transactions['Date'].min()),
-                'end': str(transactions['Date'].max())
-            },
-            'transaction_types': transactions['Type'].value_counts().to_dict()
-        }
-        
-        # If model is trained, add category stats
+        if transactions.empty:
+            return jsonify({'message': 'No transactions found in SMS messages.'}), 200
+
+        # Predict categories
         if processor.is_trained:
-            categories, _ = processor.predict(transactions)
-            transactions['Category'] = categories
-            stats['category_distribution'] = transactions.groupby('Category').agg({
-                'Amount': ['sum', 'mean', 'count']
-            }).to_dict()
+            categories, confidences = processor.predict(transactions)
+            transactions['PredictedCategory'] = categories
+            transactions['Confidence'] = confidences
         
-        return jsonify(stats)
+        # Save directly to DB
+        saved_count = 0
         
+        auth_header = request.headers.get('Authorization')
+        user_id = None
+        if auth_header:
+            try:
+                token = auth_header.split(' ')[1]
+                payload = decode_token(token)
+                user_id = payload['user_id']
+            except: pass
+            
+        if user_id:
+            db = SessionLocal()
+            try:
+                for _, row in transactions.iterrows():
+                    # Dedup check
+                    exists = db.query(Transaction).filter(
+                        Transaction.user_id == user_id,
+                        Transaction.chq_ref_no == row['chq_ref_no']
+                    ).first()
+                    if exists: continue
+
+                    amt = float(row['Withdrawal']) if row['Withdrawal'] > 0 else float(row['Deposit'])
+                    typ = 'Debit' if row['Withdrawal'] > 0 else 'Credit'
+                    
+                    txn = Transaction(
+                        user_id=user_id,
+                        date=datetime.strptime(row['Date'], '%d-%m-%Y'),
+                        narration=row['Narration'],
+                        amount=amt,
+                        transaction_type=typ,
+                        user_confirmed_category=row.get('PredictedCategory', 'Uncategorized'),
+                        is_confirmed=False, 
+                        category_source='sms_parser',
+                        chq_ref_no=row['chq_ref_no']
+                    )
+                    db.add(txn)
+                    saved_count += 1
+                db.commit()
+            except Exception as e:
+                logger.error(f"Error saving SMS: {e}")
+            finally:
+                db.close()
+                
+        return jsonify({'message': f'Successfully parsed and saved {saved_count} transactions.'}), 200
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 @app.route('/me', methods=['GET'])
 def get_user_profile():
     """Get current user profile (alias for /api/auth/me for mobile app)"""
-        db = SessionLocal()
-        try:
-            user_obj = db.query(User).filter(User.id == user['user_id']).first()
-            
-            if not user_obj:
-                return jsonify({'error': 'User not found'}), 404
-            
-            profile = db.query(UserProfile).filter(UserProfile.user_id == user_obj.id).first()
-            
-            return jsonify({
-                'user': {
-                    'id': user_obj.id,
-                    'email': user_obj.email,
-                    'username': user_obj.username,
-                    'created_at': user_obj.created_at.isoformat(),
-                    'profile': {
-                        'min_confidence_threshold': profile.min_confidence_threshold if profile else 0.65,
-                        'auto_categorize': profile.auto_categorize if profile else True,
-                        'currency': profile.currency if profile else 'INR',
-                        'theme': profile.theme if profile else 'dark'
-                    }
+    from .database import SessionLocal, User, UserProfile
+    from .auth import decode_token
+    
+    db = SessionLocal()
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+             return jsonify({'error': 'Missing token'}), 401
+             
+        token = auth_header.split(' ')[1]
+        payload = decode_token(token)
+        user_id = payload['user_id']
+        
+        user_obj = db.query(User).filter(User.id == user_id).first()
+        
+        if not user_obj:
+            return jsonify({'error': 'User not found'}), 404
+        
+        profile = db.query(UserProfile).filter(UserProfile.user_id == user_obj.id).first()
+        
+        return jsonify({
+            'user': {
+                'id': user_obj.id,
+                'email': user_obj.email,
+                'username': user_obj.username,
+                'created_at': user_obj.created_at.isoformat(),
+                'profile': {
+                    'min_confidence_threshold': profile.min_confidence_threshold if profile else 0.65,
+                    'auto_categorize': profile.auto_categorize if profile else True,
+                    'currency': profile.currency if profile else 'INR',
+                    'theme': profile.theme if profile else 'dark'
                 }
-            }), 200
-            
-        finally:
-            db.close()
-            
+            }
+        }), 200
+        
     except Exception as e:
         logger.error(f"Error fetching user profile: {str(e)}")
         return jsonify({'error': f'Failed to fetch user info: {str(e)}'}), 500
+        
+    finally:
+        db.close()
 
 
 if __name__ == '__main__':
