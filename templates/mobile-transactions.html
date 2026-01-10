@@ -346,9 +346,21 @@
 
     <!-- Filter Bar -->
     <div class="filter-bar">
-        <button class="filter-btn active" onclick="filterTransactions('all')">All</button>
-        <button class="filter-btn" onclick="filterTransactions('credit')">Income</button>
-        <button class="filter-btn" onclick="filterTransactions('debit')">Expenses</button>
+        <select id="monthFilter" class="filter-select" onchange="applyFilters()">
+            <option value="">All Time</option>
+            <!-- Populated via JS -->
+        </select>
+        
+        <select id="categoryFilter" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Categories</option>
+            <!-- Populated via JS -->
+        </select>
+        
+        <select id="typeFilter" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Types</option>
+            <option value="credit">Income</option>
+            <option value="debit">Expense</option>
+        </select>
     </div>
 
     <!-- Transactions List -->
@@ -363,6 +375,158 @@
         </div>
         <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()">Load More Transactions</button>
     </div>
+
+    <!-- Edit Transaction Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Transaction</h2>
+                <button class="close-btn" onclick="closeEditModal()">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-id">
+                
+                <div class="form-group">
+                    <label>Narration</label>
+                    <input type="text" id="edit-narration" class="form-input">
+                </div>
+                
+                <div class="form-group row">
+                    <div class="col">
+                        <label>Amount</label>
+                        <input type="number" id="edit-amount" class="form-input">
+                    </div>
+                    <div class="col">
+                        <label>Type</label>
+                        <select id="edit-type" class="form-input">
+                            <option value="Debit">Debit</option>
+                            <option value="Credit">Credit</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="edit-category" class="form-input">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" id="edit-date" class="form-input">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+                <button class="btn-save" onclick="saveTransaction()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+    
+    <style>
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: #1a1a2e;
+            width: 100%;
+            max-width: 400px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            animation: slideUp 0.3s ease;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-header h2 { font-size: 18px; margin: 0; }
+        
+        .close-btn { 
+            background: none; border: none; color: #aaa; cursor: pointer; 
+            padding: 5px; border-radius: 50%; display: flex;
+        }
+        
+        .modal-body { padding: 20px; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 12px; color: #aaa; margin-bottom: 5px; }
+        
+        .form-input {
+            width: 100%;
+            background: #0f0f1e;
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 12px;
+            border-radius: 8px;
+            color: white;
+            font-size: 15px;
+            font-family: inherit;
+        }
+        
+        .form-input:focus { border-color: #667eea; outline: none; }
+        
+        .form-group.row { display: flex; gap: 10px; }
+        .col { flex: 1; }
+        
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .btn-cancel {
+            background: transparent; border: 1px solid rgba(255,255,255,0.2);
+            color: white; padding: 10px 15px; border-radius: 8px; font-weight: 500;
+        }
+        
+        .btn-save {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none; color: white; padding: 10px 20px; border-radius: 8px; font-weight: 600;
+            box-shadow: 0 4px 10px rgba(102, 126, 234, 0.4);
+        }
+        
+        /* New Filter Styles */
+        .filter-select {
+            background: #25254a;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            outline: none;
+            min-width: 100px;
+        }
+    </style>
 
     <!-- Bottom Nav -->
     <nav class="bottom-nav">
@@ -388,17 +552,9 @@
         // Fallback if injection fails
         if (!window.API_BASE_URL) {
             window.API_BASE_URL = 'http://54.146.252.207:5000';
-            console.log('Using fallback API URL:', window.API_BASE_URL);
-        } else {
-            console.log('Using injected API URL:', window.API_BASE_URL);
         }
-
-        const API_BASE = window.API_BASE_URL + '/api/auth';
         const TRANSACTIONS_API = window.API_BASE_URL + '/api/transactions';
-        console.log('Transactions API:', TRANSACTIONS_API);
-
-
-
+        
         const categoryIcons = {
             'Food & Dining': 'restaurant',
             'Shopping': 'shopping_bag',
@@ -416,37 +572,73 @@
             'Rent': 'home',
             'Others': 'category'
         };
+        
+        const categoriesList = Object.keys(categoryIcons);
 
-        // Pagination State
+        // State
         let allTransactions = [];
-        let currentFilter = 'all';
         let offset = 0;
         const limit = 20;
         let isLoading = false;
         let hasMore = true;
+        let currentMonth = '';
+        let currentCategory = 'all';
+        let currentType = 'all';
 
         window.addEventListener('DOMContentLoaded', () => {
-            loadTransactions(true); // Initial load
+            initFilters();
+            loadTransactions(true);
         });
+        
+        async function initFilters() {
+            // Populate Categories
+            const catSelect = document.getElementById('categoryFilter');
+            const editCatSelect = document.getElementById('edit-category');
+            
+            categoriesList.forEach(cat => {
+                // Filter dropdown
+                catSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+                
+                // Edit modal dropdown
+                editCatSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+            });
+            
+            // Populate Months (Simple 12 month lookback)
+            const monthSelect = document.getElementById('monthFilter');
+            const d = new Date();
+            for (let i = 0; i < 12; i++) {
+                const monthName = d.toLocaleString('default', { month: 'long', year: 'numeric' });
+                const monthVal = d.getMonth() + 1;
+                const yearVal = d.getFullYear();
+                
+                // Form: YYYY-MM
+                // Note: The backend expects separate month/year query params
+                // We'll store formatted value for local parsing
+                const val = `${yearVal}-${monthVal}`; 
+                
+                monthSelect.innerHTML += `<option value="${val}">${monthName}</option>`;
+                d.setMonth(d.getMonth() - 1);
+            }
+        }
+        
+        function applyFilters() {
+            currentMonth = document.getElementById('monthFilter').value;
+            currentCategory = document.getElementById('categoryFilter').value;
+            currentType = document.getElementById('typeFilter').value;
+            loadTransactions(true);
+        }
 
         async function loadTransactions(isInitial = false) {
             if (isLoading) return;
             
             const token = localStorage.getItem('auth_token');
-            if (!token) {
-                showEmptyState('Please login to view transactions');
-                return;
-            }
+            if (!token) return showEmptyState('Please login to view transactions');
 
             if (isInitial) {
                 offset = 0;
                 allTransactions = [];
                 document.getElementById('transactionsContainer').innerHTML = `
-                    <div class="loading">
-                        <div class="spinner"></div>
-                        <p>Loading transactions...</p>
-                    </div>
-                `;
+                    <div class="loading"><div class="spinner"></div><p>Loading transactions...</p></div>`;
                 document.getElementById('loadMoreBtn').classList.remove('show');
             } else {
                 isLoading = true;
@@ -456,8 +648,14 @@
 
             try {
                 let url = `${TRANSACTIONS_API}/?limit=${limit}&offset=${offset}`;
-                if (currentFilter !== 'all') {
-                    url += `&type=${currentFilter}`;
+                
+                // Add Filters
+                if (currentType !== 'all') url += `&type=${currentType}`;
+                if (currentCategory !== 'all') url += `&category=${encodeURIComponent(currentCategory)}`;
+                
+                if (currentMonth) {
+                    const [year, month] = currentMonth.split('-');
+                    url += `&year=${year}&month=${month}`;
                 }
 
                 const response = await fetch(url, {
@@ -468,7 +666,7 @@
                     const data = await response.json();
                     const newTransactions = data.transactions || [];
                     
-                    allTransactions = [...allTransactions, ...newTransactions];
+                    allTransactions = isInitial ? newTransactions : [...allTransactions, ...newTransactions];
                     
                     if (isInitial) {
                         displayTransactions(allTransactions);
@@ -477,15 +675,19 @@
                     }
 
                     offset += newTransactions.length;
-                    hasMore = allTransactions.length < data.total;
+                    hasMore = newTransactions.length === limit;
                     
-                    updatePaginationUI();
+                    // Update button visibility
+                    const btn = document.getElementById('loadMoreBtn');
+                    if (hasMore) btn.classList.add('show');
+                    else btn.classList.remove('show');
+
                 } else {
                     if (isInitial) showEmptyState('Failed to load transactions');
                 }
             } catch (error) {
-                console.error('Error loading transactions:', error);
-                if (isInitial) showEmptyState('No transactions found');
+                console.error('Error:', error);
+                if (isInitial) showEmptyState('Network error');
             } finally {
                 isLoading = false;
                 document.getElementById('loadingMore').classList.remove('show');
@@ -493,29 +695,15 @@
         }
 
         function loadMore() {
-            if (hasMore && !isLoading) {
-                loadTransactions(false);
-            }
-        }
-
-        function updatePaginationUI() {
-            const btn = document.getElementById('loadMoreBtn');
-            if (hasMore && !isLoading) {
-                btn.classList.add('show');
-            } else {
-                btn.classList.remove('show');
-            }
+            if (hasMore && !isLoading) loadTransactions(false);
         }
 
         function displayTransactions(transactions) {
             const container = document.getElementById('transactionsContainer');
-            
             if (!transactions || transactions.length === 0) {
-                showEmptyState('No transactions yet. Upload a statement to get started!');
+                showEmptyState('No transactions found');
                 return;
             }
-
-            // Clear and build groups
             container.innerHTML = '';
             appendTransactions(transactions);
         }
@@ -523,30 +711,19 @@
         function appendTransactions(newTxs) {
             const container = document.getElementById('transactionsContainer');
             
-            // This is slightly complex because we need to check the last group in the container
-            // and see if we can append to it or need a new group header.
-            
             newTxs.forEach(tx => {
                 const dateHeader = formatDateHeader(tx.date);
                 let lastGroup = container.lastElementChild;
                 let lastHeader = lastGroup ? lastGroup.querySelector('.date-header') : null;
                 
                 if (lastHeader && lastHeader.textContent === dateHeader) {
-                    // Append to existing group
-                    const txHtml = renderTransaction(tx);
-                    // Insert before the last child of date-group or just append? 
-                    // date-group contains header + transaction cards
                     const temp = document.createElement('div');
-                    temp.innerHTML = txHtml;
+                    temp.innerHTML = renderTransaction(tx);
                     lastGroup.appendChild(temp.firstElementChild);
                 } else {
-                    // Create new group
                     const groupDiv = document.createElement('div');
                     groupDiv.className = 'date-group';
-                    groupDiv.innerHTML = `
-                        <div class="date-header">${dateHeader}</div>
-                        ${renderTransaction(tx)}
-                    `;
+                    groupDiv.innerHTML = `<div class="date-header">${dateHeader}</div>${renderTransaction(tx)}`;
                     container.appendChild(groupDiv);
                 }
             });
@@ -554,24 +731,25 @@
 
         function renderTransaction(tx) {
             const iconName = categoryIcons[tx.category] || 'category';
-            const isCredit = tx.type === 'Credit';
+            const isCredit = tx.type === 'Credit' || tx.type.toLowerCase() === 'credit';
             const amountClass = isCredit ? 'credit' : 'debit';
             const amountSign = isCredit ? '+' : '-';
 
+            // IMPORTANT: onclick opens edit modal (except when clicking delete btn)
             return `
-                <div class="transaction-card" id="tx-card-${tx.id}">
+                <div class="transaction-card" id="tx-card-${tx.id}" onclick="openEditModal(${tx.id})">
                     <div class="tx-icon">
                         <span class="material-symbols-rounded">${iconName}</span>
                     </div>
                     <div class="tx-info">
-                        <div class="tx-name">${truncate(tx.narration || 'Transaction', 35)}</div>
+                        <div class="tx-name">${truncate(tx.narration || 'Transaction', 30)}</div>
                         <div class="tx-category">${tx.category || 'Uncategorized'}</div>
                     </div>
                     <div class="tx-amount ${amountClass}">
                         ${amountSign}₹${formatAmount(tx.amount)}
                     </div>
                     <div class="tx-actions">
-                        <button class="delete-btn" onclick="confirmDelete(${tx.id})">
+                        <button class="delete-btn" onclick="event.stopPropagation(); confirmDelete(${tx.id})">
                             <span class="material-symbols-rounded" style="font-size: 20px;">delete</span>
                         </button>
                     </div>
@@ -579,6 +757,61 @@
             `;
         }
 
+        /* --- Editing Logic --- */
+        
+        function openEditModal(id) {
+            const tx = allTransactions.find(t => t.id === id);
+            if (!tx) return;
+            
+            document.getElementById('edit-id').value = tx.id;
+            document.getElementById('edit-narration').value = tx.narration;
+            document.getElementById('edit-amount').value = tx.amount;
+            document.getElementById('edit-type').value = tx.type;
+            document.getElementById('edit-category').value = tx.category;
+            document.getElementById('edit-date').value = tx.date; // Expect YYYY-MM-DD
+            
+            document.getElementById('editModal').classList.add('show');
+        }
+        
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('show');
+        }
+        
+        async function saveTransaction() {
+            const id = document.getElementById('edit-id').value;
+            const narration = document.getElementById('edit-narration').value;
+            const amount = document.getElementById('edit-amount').value;
+            const type = document.getElementById('edit-type').value;
+            const category = document.getElementById('edit-category').value;
+            const date = document.getElementById('edit-date').value;
+            
+            const token = localStorage.getItem('auth_token');
+            const updatedTx = { narration, amount, type, category, date };
+            
+            try {
+                // Determine if adding or updating (though we only edit existing here)
+                const response = await fetch(`${TRANSACTIONS_API}/${id}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json' 
+                    },
+                    body: JSON.stringify(updatedTx)
+                });
+                
+                if (response.ok) {
+                    closeEditModal();
+                    // Just reload to refresh view
+                    loadTransactions(true); 
+                } else {
+                    alert('Failed to update transaction');
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Error updating transaction');
+            }
+        }
+        
         async function confirmDelete(id) {
             if (confirm('Delete this transaction?')) {
                 const token = localStorage.getItem('auth_token');
@@ -587,71 +820,47 @@
                         method: 'DELETE',
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
-
                     if (response.ok) {
                         const card = document.getElementById(`tx-card-${id}`);
-                        if (card) {
-                            card.style.opacity = '0';
-                            card.style.transform = 'translateX(50px)';
+                        if (card) { 
+                            card.style.opacity = '0'; 
                             setTimeout(() => {
-                                // Find and remove from data
                                 allTransactions = allTransactions.filter(t => t.id !== id);
-                                loadTransactions(true); // Easiest way to fix headers
+                                card.parentElement.removeChild(card); // Basic removal
                             }, 300);
                         }
                     } else {
                         alert('Failed to delete transaction');
                     }
                 } catch (error) {
-                    console.error('Delete error:', error);
                     alert('Error deleting transaction');
                 }
             }
         }
-
+        
         async function deleteAllTransactions() {
-            if (confirm('⚠️ WARNING: This will delete ALL your transactions. This cannot be undone. Proceed?')) {
+             if (confirm('⚠️ Clear ALL transactions?')) {
                 const token = localStorage.getItem('auth_token');
                 try {
                     const response = await fetch(`${TRANSACTIONS_API}/`, {
                         method: 'DELETE',
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
-
                     if (response.ok) {
-                        allTransactions = [];
                         loadTransactions(true);
-                        alert('All transactions cleared successfully');
                     } else {
-                        alert('Failed to clear transactions');
+                        alert('Failed');
                     }
-                } catch (error) {
-                    console.error('Clear all error:', error);
-                    alert('Error clearing transactions');
-                }
-            }
+                } catch(e) { console.error(e); }
+             }
         }
 
-        function filterTransactions(type) {
-            if (currentFilter === type) return;
-            
-            currentFilter = type;
-            
-            // Update button states
-            document.querySelectorAll('.filter-btn').forEach(btn => {
-                btn.classList.remove('active');
-            });
-            event.target.classList.add('active');
-
-            // Reset and load with filter
-            loadTransactions(true);
-        }
-
+        /* --- Utilities --- */
         function showEmptyState(message) {
             document.getElementById('transactionsContainer').innerHTML = `
                 <div class="empty-state">
                     <span class="material-symbols-rounded" style="font-size: 64px; opacity: 0.5;">inbox</span>
-                    <p style="margin-top: 20px; font-size: 16px;">${message}</p>
+                    <p style="margin-top: 20px;">${message}</p>
                 </div>
             `;
         }
@@ -663,30 +872,12 @@
         function formatDateHeader(dateStr) {
             if (!dateStr) return 'Unknown Date';
             const date = new Date(dateStr);
-            const today = new Date();
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-            
-            if (date.toDateString() === today.toDateString()) {
-                return 'Today';
-            } else if (date.toDateString() === yesterday.toDateString()) {
-                return 'Yesterday';
-            } else {
-                return date.toLocaleDateString('en-IN', { 
-                    day: 'numeric', 
-                    month: 'long',
-                    year: 'numeric'
-                });
-            }
+            return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
         }
 
         function truncate(str, length) {
             if (!str) return '';
             return str.length > length ? str.substring(0, length) + '...' : str;
-        }
-
-        function goBack() {
-            window.location.href = 'index.html';
         }
     </script>
 </body>

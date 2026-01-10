@@ -448,6 +448,17 @@
 
     <!-- Content -->
     <div class="upload-content">
+        <!-- Scan SMS Button (New) -->
+        <div class="upload-area" id="smsArea" onclick="scanSMS()" style="background: linear-gradient(135deg, #2563eb, #1e40af); border: none; padding: 30px 20px; margin-bottom: 20px;">
+             <div class="upload-icon" style="color: white; font-size: 40px; margin-bottom: 10px;">
+                <span class="material-symbols-rounded">sms</span>
+            </div>
+            <div class="upload-title" style="color: white; font-size: 16px;">Scan SMS Inbox</div>
+            <div class="upload-subtitle" style="color: rgba(255,255,255,0.8); font-size: 13px; margin-bottom: 0;">Auto-detect transactions</div>
+        </div>
+
+        <div style="text-align: center; color: #666; font-size: 12px; margin-top: -10px; margin-bottom: 20px;">OR</div>
+
         <!-- Upload Area -->
         <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
             <div class="upload-icon">
@@ -462,6 +473,103 @@
         </div>
 
         <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.pdf" onchange="handleFileSelect(event)">
+        <!-- ... existing code ... -->
+
+    <script>
+        // ... existing script ...
+        
+        /* SMS Scanning Logic */
+        async function scanSMS() {
+            // Check if running in Cordova/Capacitor environment
+            if (typeof window.SMS === 'undefined') {
+                alert('SMS scanning is only available on the Android app.');
+                return;
+            }
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                return;
+            }
+
+            // Check Permissions first
+            const permissions = window.cordova.plugins.permissions;
+            const permissionList = [
+                permissions.READ_SMS
+            ];
+            
+            permissions.checkPermission(permissions.READ_SMS, function(status) {
+                if (status.hasPermission) {
+                    readSMSMessages();
+                } else {
+                    permissions.requestPermission(permissions.READ_SMS, function(status) {
+                        if (status.hasPermission) {
+                            readSMSMessages();
+                        } else {
+                            alert("SMS Read permission is required to scan transactions.");
+                        }
+                    }, function() {
+                        alert("Permission request failed.");
+                    });
+                }
+            }, function() {
+                 // If check fails, try requesting anyway or assume direct call works (plugin dependent)
+                 readSMSMessages();
+            });
+        }
+
+        function readSMSMessages() {
+            showStatus('Scanning SMS inbox...', 'success');
+            
+            const filter = {
+                box: 'inbox',
+                maxCount: 300, // Look at last 300 messages
+            };
+
+            window.SMS.listSMS(filter, async function(data) {
+                if (!Array.isArray(data) || data.length === 0) {
+                     showStatus('No SMS messages found.', 'error');
+                     return;
+                }
+                
+                await sendSMSToBackend(data);
+                
+            }, function(err) {
+                console.error(err);
+                showStatus('Error reading SMS: ' + err, 'error');
+            });
+        }
+
+        async function sendSMSToBackend(messages) {
+            const token = localStorage.getItem('auth_token');
+            showStatus(`Analyzing ${messages.length} messages...`, 'success');
+
+            try {
+                const response = await fetch(`${API_BASE}/parse-sms`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ messages: messages })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(data.message, 'success');
+                     setTimeout(() => {
+                        window.location.href = 'transactions.html';
+                    }, 2000);
+                } else {
+                    const err = await response.json();
+                    showStatus(err.error || 'Failed to analyze SMS', 'error');
+                }
+            } catch (e) {
+                showStatus('Server error: ' + e.message, 'error');
+            }
+        }
+        
+    </script>
 
         <!-- File Preview -->
         <div class="file-preview" id="filePreview">

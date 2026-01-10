@@ -993,14 +993,6 @@ def get_statistics():
 @app.route('/me', methods=['GET'])
 def get_user_profile():
     """Get current user profile (alias for /api/auth/me for mobile app)"""
-    from .auth import get_current_user
-    from .database import SessionLocal, User, UserProfile
-    
-    user = get_current_user()
-    if not user:
-        return jsonify({'error': 'Authentication required'}), 401
-    
-    try:
         db = SessionLocal()
         try:
             user_obj = db.query(User).filter(User.id == user['user_id']).first()

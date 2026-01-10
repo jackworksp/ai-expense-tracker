@@ -223,14 +223,15 @@ class PDFStatementParser:
         # Standard ICICI format: DATE | MODE | PARTICULARS | DEPOSITS | WITHDRAWALS | BALANCE
         # Or: DATE | PARTICULARS | DEPOSITS | WITHDRAWALS | BALANCE
         
-        # Check if this looks like ICICI format
+        # Check if this looks like ICICI/Axis format (typically Date, Narration, Debit, Credit, Balance)
         col_lower = [c.lower() for c in df.columns]
-        has_deposits = any('deposit' in c for c in col_lower)
-        has_withdrawals = any('withdrawal' in c for c in col_lower)
-        has_balance = any('balance' in c for c in col_lower)
+        
+        has_deposits = any(k in c for c in col_lower for k in ['deposit', 'credit', 'cr'])
+        has_withdrawals = any(k in c for c in col_lower for k in ['withdrawal', 'debit', 'dr'])
+        has_balance = any(k in c for c in col_lower for k in ['balance', 'bal'])
         
         if has_deposits and has_withdrawals and has_balance and len(df.columns) >= 5:
-            print("✅ Detected ICICI-style format (DATE | ... | DEPOSITS | WITHDRAWALS | BALANCE)")
+            print("✅ Detected ICICI/Axis-style format (DATE | ... | DEBIT | CREDIT | BALANCE)")
             
             # Use POSITION-BASED mapping for ICICI
             new_columns = {}
@@ -250,13 +251,13 @@ class PDFStatementParser:
                 elif 'particular' in col_lower_str or 'description' in col_lower_str or 'narration' in col_lower_str:
                     new_columns[col] = 'Narration'
                 
-                # DEPOSITS - MUST come before BALANCE in position
-                elif 'deposit' in col_lower_str:
+                # DEPOSITS/CREDIT - MUST come before BALANCE in position
+                elif any(k in col_lower_str for k in ['deposit', 'credit', 'cr']):
                     new_columns[col] = 'Deposit'
                     print(f"   📥 Column '{col}' (position {idx}) → Deposit")
                 
-                # WITHDRAWALS - MUST come after DEPOSITS, before BALANCE
-                elif 'withdrawal' in col_lower_str:
+                # WITHDRAWALS/DEBIT - MUST come after DEPOSITS, before BALANCE
+                elif any(k in col_lower_str for k in ['withdrawal', 'debit', 'dr']):
                     new_columns[col] = 'Withdrawal'
                     print(f"   📤 Column '{col}' (position {idx}) → Withdrawal")
                 
