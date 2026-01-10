@@ -474,6 +474,26 @@
 
         <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.pdf" onchange="handleFileSelect(event)">
         
+        <div style="text-align: center; color: #666; font-size: 12px; margin: 20px 0;">OR</div>
+        
+        <!-- Paste CSV Section -->
+        <div class="info-card" id="pasteSection">
+            <div class="info-title">
+                <span class="material-symbols-rounded" style="color: var(--primary);">content_paste</span>
+                Paste CSV Data
+            </div>
+            <textarea id="csvTextArea" placeholder="Paste your CSV data here...
+Example:
+Date,Description,Debit,Credit,Balance
+10/01/2026,UPI Payment,500,,10000
+10/01/2026,Salary,,50000,60000" 
+                style="width: 100%; min-height: 150px; padding: 12px; background: var(--surface-light); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; font-family: monospace; resize: vertical; margin-bottom: 12px;"></textarea>
+            <button class="browse-btn" style="width: 100%; justify-content: center;" onclick="processCSVText()">
+                <span class="material-symbols-rounded">upload</span>
+                Process CSV Data
+            </button>
+        </div>
+        
         <!-- Bank Format Selector -->
         <div class="info-card" id="formatSelector" style="display: none;">
             <div class="info-title">
@@ -781,6 +801,61 @@
             document.getElementById('uploadBtn').disabled = true;
             document.getElementById('statusMessage').style.display = 'none';
             document.getElementById('formatSelector').style.display = 'none';
+        }
+
+        async function processCSVText() {
+            const csvText = document.getElementById('csvTextArea').value.trim();
+            
+            if (!csvText) {
+                showStatus('Please paste CSV data first', 'error');
+                return;
+            }
+            
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = 'login.html', 2000);
+                return;
+            }
+            
+            // Create a Blob from the text and send as file
+            const blob = new Blob([csvText], { type: 'text/csv' });
+            const file = new File([blob], 'pasted_data.csv', { type: 'text/csv' });
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Show loading
+            showStatus('Processing CSV data...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(`Success! Processed ${data.total_transactions || 'your'} transactions.`, 'success');
+                    
+                    // Clear textarea
+                    document.getElementById('csvTextArea').value = '';
+                    
+                    // Redirect to transactions after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = 'transactions.html';
+                    }, 2000);
+                } else {
+                    const data = await response.json();
+                    showStatus(data.error || 'Failed to process CSV data', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showStatus('Error processing CSV data. Please try again.', 'error');
+            }
         }
 
         async function uploadFile() {
