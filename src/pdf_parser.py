@@ -300,17 +300,26 @@ class PDFStatementParser:
             exact_mappings = {
                 'date': 'Date',
                 'transaction date': 'Date',
+                'txn date': 'Date',
+                'value date': 'Date',
                 'narration': 'Narration',
                 'particulars': 'Narration',
                 'description': 'Narration',
+                'txn description': 'Narration',
+                'remarks': 'Narration',
+                'ref no': 'Narration',
                 'mode': 'Mode',
                 'withdrawal': 'Withdrawal',
                 'withdrawals': 'Withdrawal',
+                'withdrawl': 'Withdrawal',
                 'debit': 'Withdrawal',
+                'dr': 'Withdrawal',
                 'deposit': 'Deposit',
                 'deposits': 'Deposit',
                 'credit': 'Deposit',
+                'cr': 'Deposit',
                 'balance': 'Balance',
+                'bal': 'Balance',
             }
             
             for col in df.columns:
@@ -619,7 +628,10 @@ class PDFStatementParser:
         missing_cols = [col for col in required_cols if col not in df.columns]
         
         if missing_cols:
-            raise ValueError(f"Missing required columns: {', '.join(missing_cols)}")
+            error_msg = f"Missing required columns: {', '.join(missing_cols)}. Found: {list(df.columns)}"
+            import logging
+            logging.getLogger(__name__).error(error_msg)
+            raise ValueError(error_msg)
         
         # Clean date column
         if 'Date' in df.columns:
