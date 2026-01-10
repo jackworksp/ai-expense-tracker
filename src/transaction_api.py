@@ -17,8 +17,8 @@ import os
 import tempfile
 import uuid
 from werkzeug.utils import secure_filename
-from src.routes_auth import auth_bp
-from src.routes_transactions import transactions_bp
+from .routes_auth import auth_bp
+from .routes_transactions import transactions_bp
 import logging
 from logging.handlers import RotatingFileHandler
 from datetime import datetime
@@ -128,7 +128,7 @@ def handle_error(error):
     
     # Log user if authenticated
     try:
-        from src.auth import get_current_user
+        from .auth import get_current_user
         user = get_current_user()
         if user:
             logger.error(f"User ID: {user.get('user_id', 'Unknown')}")
@@ -447,8 +447,8 @@ def transactions_page():
 @app.route('/api/upload', methods=['POST'])
 def upload_and_prepare():
     """Upload bank statement (Excel/CSV/PDF) and save transactions to database"""
-    from src.auth import decode_token
-    from src.database import SessionLocal, Transaction, UploadSession
+    from .auth import decode_token
+    from .database import SessionLocal, Transaction, UploadSession
     
     global upload_sessions
     try:
@@ -950,8 +950,8 @@ def health_check():
 @app.route('/me', methods=['GET'])
 def get_user_profile():
     """Get current user profile (alias for /api/auth/me for mobile app)"""
-    from src.auth import get_current_user
-    from src.database import SessionLocal, User, UserProfile
+    from .auth import get_current_user
+    from .database import SessionLocal, User, UserProfile
     
     user = get_current_user()
     if not user:
