@@ -939,14 +939,6 @@ def get_statistics():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/health', methods=['GET'])
-def health_check():
-    """API health check"""
-    return jsonify({
-        'status': 'healthy',
-        'model_trained': processor.is_trained
-    })
-
 @app.route('/me', methods=['GET'])
 def get_user_profile():
     """Get current user profile (alias for /api/auth/me for mobile app)"""
