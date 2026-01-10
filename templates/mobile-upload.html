@@ -473,6 +473,31 @@
         </div>
 
         <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.pdf" onchange="handleFileSelect(event)">
+        
+        <!-- Bank Format Selector -->
+        <div class="info-card" id="formatSelector" style="display: none;">
+            <div class="info-title">
+                <span class="material-symbols-rounded" style="color: var(--primary);">account_balance</span>
+                Select Bank Format
+            </div>
+            <select id="bankFormat" style="width: 100%; padding: 12px 15px; background: var(--surface-light); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 15px; margin-bottom: 10px;">
+                <option value="auto">Auto Detect</option>
+                <option value="icici">ICICI Bank</option>
+                <option value="hdfc">HDFC Bank</option>
+                <option value="sbi">SBI</option>
+                <option value="axis">Axis Bank</option>
+                <option value="kotak">Kotak Mahindra</option>
+                <option value="pnb">Punjab National Bank</option>
+                <option value="bob">Bank of Baroda</option>
+                <option value="canara">Canara Bank</option>
+                <option value="union">Union Bank</option>
+                <option value="idbi">IDBI Bank</option>
+                <option value="generic">Generic (CSV with Date, Description, Amount)</option>
+            </select>
+            <p style="font-size: 12px; color: var(--text-secondary); margin: 0;">
+                Selecting your bank improves parsing accuracy
+            </p>
+        </div>
         <!-- ... existing code ... -->
 
     <script>
@@ -717,6 +742,14 @@
             document.getElementById('filePreview').classList.add('show');
             document.getElementById('uploadBtn').disabled = false;
             
+            // Show format selector for PDF files
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            if (fileExt === '.pdf') {
+                document.getElementById('formatSelector').style.display = 'block';
+            } else {
+                document.getElementById('formatSelector').style.display = 'none';
+            }
+            
             // Hide status message
             document.getElementById('statusMessage').style.display = 'none';
         }
@@ -727,6 +760,7 @@
             document.getElementById('filePreview').classList.remove('show');
             document.getElementById('uploadBtn').disabled = true;
             document.getElementById('statusMessage').style.display = 'none';
+            document.getElementById('formatSelector').style.display = 'none';
         }
 
         async function uploadFile() {
@@ -741,6 +775,12 @@
 
             const formData = new FormData();
             formData.append('file', selectedFile);
+            
+            // Add bank format if PDF
+            const bankFormat = document.getElementById('bankFormat').value;
+            if (bankFormat && bankFormat !== 'auto') {
+                formData.append('bank_format', bankFormat);
+            }
 
             // Show loading
             document.getElementById('loadingSpinner').classList.add('show');

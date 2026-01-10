@@ -525,6 +525,9 @@ def upload_and_prepare():
         # Get password if provided
         password = request.form.get('password', None)
         
+        # Get bank format if provided (for PDF parsing)
+        bank_format = request.form.get('bank_format', 'auto')
+        
         # Save uploaded file
         filename = secure_filename(file.filename)
         temp_dir = tempfile.mkdtemp(prefix='uploads_')
@@ -561,10 +564,10 @@ def upload_and_prepare():
                             'status': 'password_incorrect'
                         }), 401
                 
-                # Parse PDF
+                # Parse PDF with bank format hint
                 pdf_file.seek(0)
                 try:
-                    transactions = pdf_parser.parse_pdf(pdf_file, password)
+                    transactions = pdf_parser.parse_pdf(pdf_file, password, bank_format=bank_format)
                     
                     if transactions is None or transactions.empty:
                         return jsonify({'error': 'No transactions found in the PDF.'}), 400

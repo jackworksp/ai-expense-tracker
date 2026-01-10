@@ -66,17 +66,21 @@ class PDFStatementParser:
         finally:
             pdf_file.seek(0)
     
-    def parse_pdf(self, pdf_file, password=None):
+    def parse_pdf(self, pdf_file, password=None, bank_format='auto'):
         """
         Parse PDF bank statement and extract transactions
         
         Args:
             pdf_file: File object or path to PDF
             password: Optional password for encrypted PDFs
+            bank_format: Bank format hint (icici, hdfc, sbi, axis, etc.) for better parsing
             
         Returns:
             DataFrame with parsed transactions
         """
+        self.bank_format = bank_format
+        print(f"Parsing PDF with bank_format hint: {bank_format}")
+        
         transactions = None
         
         # Strategy 1: PyMuPDF (New, robust table extraction)
