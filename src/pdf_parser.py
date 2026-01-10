@@ -138,122 +138,65 @@ class PDFStatementParser:
             
             all_dfs = []
             
-            last_valid_headers = None
+            # Define expected column structure for ICICI statements
+            standard_cols = ['S_No', 'Value_Date', 'Transaction_Date', 'Cheque_No', 'Narration', 'Withdrawal', 'Deposit', 'Balance']
             
             print(f"PyMuPDF: Processing {len(doc)} pages...")
             
             for page_num, page in enumerate(doc):
-                # Find tables
                 tabs = page.find_tables()
                 
                 if tabs.tables:
-                    print(f"   Page {page_num+1}: Found {len(tabs.tables)} tables")
                     for i, tab in enumerate(tabs.tables):
                         try:
                             df = tab.to_pandas()
                             
-                            # PyMuPDF sometimes creates extra columns from wrapped text
-                            # Keep only expected columns (typically 8 for bank statements)
-                            expected_col_count = 8
-                            if len(df.columns) > expected_col_count:
-                                df = df.iloc[:, :expected_col_count]
+                            # Trim to 8 columns
+                            if len(df.columns) > 8:
+                                df = df.iloc[:, :8]
                             
-                            # Clean up headers if they look like row numbers or junk (like "Col0", "0", "1")
-                            # Check if ANY column looks like a generic placeholder
-                            cols_are_generic = False
-                            if all(isinstance(c, int) for c in df.columns) or \
-                               all(str(c).isdigit() for c in df.columns) or \
-                               any(str(c).startswith('Col') for c in df.columns):
-                                cols_are_generic = True
+                            # Skip if wrong column count
+                            if len(df.columns) != 8:
+                                continue
                             
-                            if cols_are_generic:
-                                # If first row looks like a header (has strings), promote it
-                                # Heuristic: if first row has 'Date' or 'Amount'
-                                if not df.empty:
-                                    first_row = df.iloc[0].astype(str).str.lower().tolist()
-                                    if any('date' in c for c in first_row) or any('amount' in c for c in first_row):
-                                        new_header = df.iloc[0].tolist()
-                                        
-                                        # Deduplicate headers if necessary (handle default empty strings etc)
-                                        if len(new_header) != len(set(new_header)):
-                                            from collections import Counter
-                                            counts = Counter()
-                                            deduped = []
-                                            for h in new_header:
-                                                h_str = str(h) # Ensure string
-                                                counts[h_str] += 1
-                                                if counts[h_str] > 1:
-                                                    deduped.append(f"{h_str}_{counts[h_str]}")
-                                                else:
-                                                    deduped.append(h_str)
-                                            new_header = deduped
-                                            
-                                        df = df[1:]
-                                        df.columns = new_header
-                                        # Reset index
-                                        df = df.reset_index(drop=True)
-                                        cols_are_generic = False # Now valid
+                            # Check if first row is header (contains 'date' or 'amount')
+                            first_row_lower = df.iloc[0].astype(str).str.lower().tolist()
+                            if any('date' in c for c in first_row_lower) or any('amount' in c for c in first_row_lower):
+                                # Skip header row
+                                df = df.iloc[1:].reset_index(drop=True)
                             
-                            # If we still have generic columns, try to use previous headers
-                            if cols_are_generic and last_valid_headers is not None:
-                                if len(df.columns) == len(last_valid_headers):
-                                    df.columns = last_valid_headers
-                                    cols_are_generic = False
-                            
-                            # Save valid headers for future
-                            if not cols_are_generic:
-                                last_valid_headers = df.columns.tolist()
+                            # Assign standard column names
+                            df.columns = standard_cols
                             
                             all_dfs.append(df)
+                            
                         except Exception as e:
-                            print(f"Error converting table {i} on page {page_num}: {e}")
+                            print(f"Error converting table {i} on page {page_num+1}: {e}")
             
             if not all_dfs:
                 return None
                 
-            # Merge all
+            # Merge all (now all have same column names)
             combined = pd.concat(all_dfs, ignore_index=True)
             print(f"PyMuPDF: Combined into {len(combined)} rows")
             
-            # Merge continuation rows (rows without dates are continuations of previous transaction)
-            # Find the date column (usually column index 2 = "Transaction Date")
-            date_col_idx = 2  # Transaction Date is typically 3rd column
-            narration_col_idx = 4  # Transaction Remarks is typically 5th column
+            # Filter rows with valid dates in Transaction_Date column
+            import re
+            def has_valid_date(val):
+                if pd.isna(val):
+                    return False
+                val_str = str(val).strip()
+                return bool(re.search(r'\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4}', val_str))
             
-            if len(combined.columns) > max(date_col_idx, narration_col_idx):
-                date_col = combined.columns[date_col_idx]
-                narr_col = combined.columns[narration_col_idx]
-                
-                merged_rows = []
-                current_row = None
-                
-                for idx, row in combined.iterrows():
-                    date_val = row.iloc[date_col_idx]
-                    
-                    # Check if this is a main transaction row (has a date)
-                    has_date = pd.notna(date_val) and str(date_val).strip() != '' and \
-                               any(c.isdigit() for c in str(date_val))
-                    
-                    if has_date:
-                        # Save previous row if exists
-                        if current_row is not None:
-                            merged_rows.append(current_row)
-                        current_row = row.copy()
-                    else:
-                        # This is a continuation row - merge narration
-                        if current_row is not None:
-                            narr_val = row.iloc[narration_col_idx]
-                            if pd.notna(narr_val) and str(narr_val).strip():
-                                current_narr = str(current_row.iloc[narration_col_idx]) if pd.notna(current_row.iloc[narration_col_idx]) else ''
-                                current_row.iloc[narration_col_idx] = current_narr + ' ' + str(narr_val).strip()
-                
-                # Don't forget the last row
-                if current_row is not None:
-                    merged_rows.append(current_row)
-                
-                if merged_rows:
-                    combined = pd.DataFrame(merged_rows)
-                    print(f"PyMuPDF: After merging continuations: {len(combined)} rows")
+            date_mask = combined['Transaction_Date'].apply(has_valid_date)
+            combined = combined[date_mask].reset_index(drop=True)
+            print(f"PyMuPDF: After filtering rows with dates: {len(combined)} rows")
+            
+            # Rename to standard names expected by rest of code
+            combined = combined.rename(columns={
+                'Transaction_Date': 'Date',
+                'Value_Date': 'ValueDate'
+            })
             
             # Standardize columns
             return self._standardize_columns(combined)
