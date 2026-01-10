@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Transactions - AI Expense Tracker</title>
+    <!-- Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+            --background: #0f0f1e;
+            --surface: #1a1a2e;
+            --surface-light: #25254a;
+            --text: #ffffff;
+            --text-secondary: #a0a0c0;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: var(--surface);
+            padding: max(env(safe-area-inset-top), 15px) 20px 15px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .back-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--surface-light);
+            border: none;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .top-bar h1 {
+            font-size: 20px;
+            flex: 1;
+        }
+
+        /* Filter Bar */
+        .filter-bar {
+            padding: 15px 20px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: var(--surface-light);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-size: 13px;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-color: var(--primary);
+        }
+
+        /* Transactions List */
+        .transactions-container {
+            padding: 20px;
+            padding-bottom: 100px;
+        }
+
+        .date-group {
+            margin-bottom: 20px;
+        }
+
+        .date-header {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .transaction-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center; /* Keep centered vertically */
+            gap: 12px; /* Slightly reduced gap */
+            width: 100%; /* Ensure full width */
+        }
+
+        .tx-icon {
+            width: 44px; /* Slightly smaller icon */
+            height: 44px;
+            border-radius: 12px;
+            background: var(--surface-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0; /* Prevent icon shrinking */
+        }
+
+        .tx-info {
+            flex: 1;
+            min-width: 0; /* CRITICAL: Allows text truncation to work in flex child */
+            margin-right: 8px;
+        }
+
+        .tx-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
+        }
+
+        .tx-category {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .tx-amount {
+            font-size: 16px; /* Slightly smaller for better fit */
+            font-weight: 700;
+            white-space: nowrap; /* Prevent amount wrapping */
+            text-align: right;
+        }
+
+        .tx-amount.credit {
+            color: var(--success);
+        }
+
+        .tx-amount.debit {
+            color: var(--danger);
+        }
+
+        .tx-actions {
+            margin-left: 10px;
+        }
+
+        .delete-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(239, 64, 64, 0.1);
+            border: none;
+            color: var(--danger);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .delete-btn:active {
+            background: var(--danger);
+            color: white;
+            transform: scale(0.9);
+        }
+
+        .clear-all-btn {
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(239, 64, 64, 0.1);
+            border: 1px solid rgba(239, 64, 64, 0.2);
+            color: var(--danger);
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        .clear-all-btn:active {
+            background: var(--danger);
+            color: white;
+        }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 10px 20px;
+            padding-bottom: max(env(safe-area-inset-bottom), 10px);
+            display: flex;
+            justify-content: space-around;
+            z-index: 100;
+        }
+
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text-secondary);
+            padding: 8px 0;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-icon {
+            font-size: 24px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .nav-label {
+            font-size: 11px;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .material-symbols-rounded {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        /* Pagination */
+        .pagination-container {
+            padding: 20px;
+            text-align: center;
+        }
+
+        .load-more-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--surface-light);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: none;
+        }
+
+        .load-more-btn:active {
+            background: var(--surface);
+        }
+
+        .load-more-btn.show {
+            display: block;
+        }
+
+        .loading-more {
+            display: none;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .loading-more.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <button class="back-btn" onclick="goBack()">
+            <span class="material-symbols-rounded">arrow_back</span>
+        </button>
+        <h1>Transactions</h1>
+        <button class="clear-all-btn" onclick="deleteAllTransactions()">
+            <span class="material-symbols-rounded" style="font-size: 18px;">delete_sweep</span>
+            Clear
+        </button>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterTransactions('all')">All</button>
+        <button class="filter-btn" onclick="filterTransactions('credit')">Income</button>
+        <button class="filter-btn" onclick="filterTransactions('debit')">Expenses</button>
+    </div>
+
+    <!-- Transactions List -->
+    <div class="transactions-container" id="transactionsContainer">
+        <!-- Will be populated by JS -->
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container">
+        <div class="loading-more" id="loadingMore">
+            <div class="spinner" style="width: 24px; height: 24px; border-width: 3px;"></div>
+        </div>
+        <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()">Load More Transactions</button>
+    </div>
+
+    <!-- Bottom Nav -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">home</span></span>
+            <span class="nav-label">Home</span>
+        </a>
+        <a href="transactions.html" class="nav-item active">
+            <span class="nav-icon"><span class="material-symbols-rounded">credit_card</span></span>
+            <span class="nav-label">Transactions</span>
+        </a>
+        <a href="#" onclick="alert('Analytics coming soon!'); return false;" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">analytics</span></span>
+            <span class="nav-label">Analytics</span>
+        </a>
+        <a href="dashboard.html" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">person</span></span>
+            <span class="nav-label">Profile</span>
+        </a>
+    </nav>
+
+    <script>
+        // Fallback if injection fails
+        if (!window.API_BASE_URL) {
+            window.API_BASE_URL = 'http://54.146.252.207:5000';
+            console.log('Using fallback API URL:', window.API_BASE_URL);
+        } else {
+            console.log('Using injected API URL:', window.API_BASE_URL);
+        }
+
+        const API_BASE = window.API_BASE_URL + '/api/auth';
+        const TRANSACTIONS_API = window.API_BASE_URL + '/api/transactions';
+        console.log('Transactions API:', TRANSACTIONS_API);
+
+
+
+        const categoryIcons = {
+            'Food & Dining': 'restaurant',
+            'Shopping': 'shopping_bag',
+            'Transportation': 'directions_car',
+            'Utilities': 'lightbulb',
+            'Entertainment': 'movie',
+            'Healthcare': 'medical_services',
+            'Education': 'school',
+            'Investment': 'trending_up',
+            'Insurance': 'shield',
+            'ATM': 'atm',
+            'Transfer': 'swap_horiz',
+            'Salary': 'payments',
+            'EMI/Loan': 'account_balance',
+            'Rent': 'home',
+            'Others': 'category'
+        };
+
+        // Pagination State
+        let allTransactions = [];
+        let currentFilter = 'all';
+        let offset = 0;
+        const limit = 20;
+        let isLoading = false;
+        let hasMore = true;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadTransactions(true); // Initial load
+        });
+
+        async function loadTransactions(isInitial = false) {
+            if (isLoading) return;
+            
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showEmptyState('Please login to view transactions');
+                return;
+            }
+
+            if (isInitial) {
+                offset = 0;
+                allTransactions = [];
+                document.getElementById('transactionsContainer').innerHTML = `
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading transactions...</p>
+                    </div>
+                `;
+                document.getElementById('loadMoreBtn').classList.remove('show');
+            } else {
+                isLoading = true;
+                document.getElementById('loadingMore').classList.add('show');
+                document.getElementById('loadMoreBtn').classList.remove('show');
+            }
+
+            try {
+                let url = `${TRANSACTIONS_API}/?limit=${limit}&offset=${offset}`;
+                if (currentFilter !== 'all') {
+                    url += `&type=${currentFilter}`;
+                }
+
+                const response = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const newTransactions = data.transactions || [];
+                    
+                    allTransactions = [...allTransactions, ...newTransactions];
+                    
+                    if (isInitial) {
+                        displayTransactions(allTransactions);
+                    } else {
+                        appendTransactions(newTransactions);
+                    }
+
+                    offset += newTransactions.length;
+                    hasMore = allTransactions.length < data.total;
+                    
+                    updatePaginationUI();
+                } else {
+                    if (isInitial) showEmptyState('Failed to load transactions');
+                }
+            } catch (error) {
+                console.error('Error loading transactions:', error);
+                if (isInitial) showEmptyState('No transactions found');
+            } finally {
+                isLoading = false;
+                document.getElementById('loadingMore').classList.remove('show');
+            }
+        }
+
+        function loadMore() {
+            if (hasMore && !isLoading) {
+                loadTransactions(false);
+            }
+        }
+
+        function updatePaginationUI() {
+            const btn = document.getElementById('loadMoreBtn');
+            if (hasMore && !isLoading) {
+                btn.classList.add('show');
+            } else {
+                btn.classList.remove('show');
+            }
+        }
+
+        function displayTransactions(transactions) {
+            const container = document.getElementById('transactionsContainer');
+            
+            if (!transactions || transactions.length === 0) {
+                showEmptyState('No transactions yet. Upload a statement to get started!');
+                return;
+            }
+
+            // Clear and build groups
+            container.innerHTML = '';
+            appendTransactions(transactions);
+        }
+
+        function appendTransactions(newTxs) {
+            const container = document.getElementById('transactionsContainer');
+            
+            // This is slightly complex because we need to check the last group in the container
+            // and see if we can append to it or need a new group header.
+            
+            newTxs.forEach(tx => {
+                const dateHeader = formatDateHeader(tx.date);
+                let lastGroup = container.lastElementChild;
+                let lastHeader = lastGroup ? lastGroup.querySelector('.date-header') : null;
+                
+                if (lastHeader && lastHeader.textContent === dateHeader) {
+                    // Append to existing group
+                    const txHtml = renderTransaction(tx);
+                    // Insert before the last child of date-group or just append? 
+                    // date-group contains header + transaction cards
+                    const temp = document.createElement('div');
+                    temp.innerHTML = txHtml;
+                    lastGroup.appendChild(temp.firstElementChild);
+                } else {
+                    // Create new group
+                    const groupDiv = document.createElement('div');
+                    groupDiv.className = 'date-group';
+                    groupDiv.innerHTML = `
+                        <div class="date-header">${dateHeader}</div>
+                        ${renderTransaction(tx)}
+                    `;
+                    container.appendChild(groupDiv);
+                }
+            });
+        }
+
+        function renderTransaction(tx) {
+            const iconName = categoryIcons[tx.category] || 'category';
+            const isCredit = tx.type === 'Credit';
+            const amountClass = isCredit ? 'credit' : 'debit';
+            const amountSign = isCredit ? '+' : '-';
+
+            return `
+                <div class="transaction-card" id="tx-card-${tx.id}">
+                    <div class="tx-icon">
+                        <span class="material-symbols-rounded">${iconName}</span>
+                    </div>
+                    <div class="tx-info">
+                        <div class="tx-name">${truncate(tx.narration || 'Transaction', 35)}</div>
+                        <div class="tx-category">${tx.category || 'Uncategorized'}</div>
+                    </div>
+                    <div class="tx-amount ${amountClass}">
+                        ${amountSign}₹${formatAmount(tx.amount)}
+                    </div>
+                    <div class="tx-actions">
+                        <button class="delete-btn" onclick="confirmDelete(${tx.id})">
+                            <span class="material-symbols-rounded" style="font-size: 20px;">delete</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function confirmDelete(id) {
+            if (confirm('Delete this transaction?')) {
+                const token = localStorage.getItem('auth_token');
+                try {
+                    const response = await fetch(`${TRANSACTIONS_API}/${id}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+
+                    if (response.ok) {
+                        const card = document.getElementById(`tx-card-${id}`);
+                        if (card) {
+                            card.style.opacity = '0';
+                            card.style.transform = 'translateX(50px)';
+                            setTimeout(() => {
+                                // Find and remove from data
+                                allTransactions = allTransactions.filter(t => t.id !== id);
+                                loadTransactions(true); // Easiest way to fix headers
+                            }, 300);
+                        }
+                    } else {
+                        alert('Failed to delete transaction');
+                    }
+                } catch (error) {
+                    console.error('Delete error:', error);
+                    alert('Error deleting transaction');
+                }
+            }
+        }
+
+        async function deleteAllTransactions() {
+            if (confirm('⚠️ WARNING: This will delete ALL your transactions. This cannot be undone. Proceed?')) {
+                const token = localStorage.getItem('auth_token');
+                try {
+                    const response = await fetch(`${TRANSACTIONS_API}/`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+
+                    if (response.ok) {
+                        allTransactions = [];
+                        loadTransactions(true);
+                        alert('All transactions cleared successfully');
+                    } else {
+                        alert('Failed to clear transactions');
+                    }
+                } catch (error) {
+                    console.error('Clear all error:', error);
+                    alert('Error clearing transactions');
+                }
+            }
+        }
+
+        function filterTransactions(type) {
+            if (currentFilter === type) return;
+            
+            currentFilter = type;
+            
+            // Update button states
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Reset and load with filter
+            loadTransactions(true);
+        }
+
+        function showEmptyState(message) {
+            document.getElementById('transactionsContainer').innerHTML = `
+                <div class="empty-state">
+                    <span class="material-symbols-rounded" style="font-size: 64px; opacity: 0.5;">inbox</span>
+                    <p style="margin-top: 20px; font-size: 16px;">${message}</p>
+                </div>
+            `;
+        }
+
+        function formatAmount(amount) {
+            return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount);
+        }
+
+        function formatDateHeader(dateStr) {
+            if (!dateStr) return 'Unknown Date';
+            const date = new Date(dateStr);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            if (date.toDateString() === today.toDateString()) {
+                return 'Today';
+            } else if (date.toDateString() === yesterday.toDateString()) {
+                return 'Yesterday';
+            } else {
+                return date.toLocaleDateString('en-IN', { 
+                    day: 'numeric', 
+                    month: 'long',
+                    year: 'numeric'
+                });
+            }
+        }
+
+        function truncate(str, length) {
+            if (!str) return '';
+            return str.length > length ? str.substring(0, length) + '...' : str;
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

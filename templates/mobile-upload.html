@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Upload Statement - AI Expense Tracker</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+            --background: #0f0f1e;
+            --surface: #1a1a2e;
+            --surface-light: #25254a;
+            --text: #ffffff;
+            --text-secondary: #a0a0c0;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: var(--surface);
+            padding: max(env(safe-area-inset-top), 15px) 20px 15px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .back-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--surface-light);
+            border: none;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .top-bar h1 {
+            font-size: 20px;
+            flex: 1;
+        }
+
+        /* Content */
+        .upload-content {
+            padding: 20px;
+            padding-bottom: 100px;
+        }
+
+        .upload-area {
+            background: var(--surface);
+            border: 2px dashed var(--border);
+            border-radius: 20px;
+            padding: 60px 20px;
+            text-align: center;
+            margin-bottom: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary);
+            background: var(--surface-light);
+        }
+
+        .upload-icon {
+            font-size: 64px;
+            color: var(--primary);
+            margin-bottom: 20px;
+        }
+
+        .upload-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upload-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .browse-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .browse-btn:active {
+            opacity: 0.8;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .info-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .info-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .info-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .info-list li:before {
+            content: "•";
+            position: absolute;
+            left: 10px;
+            color: var(--primary);
+        }
+
+        .file-preview {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .file-preview.show {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .file-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: var(--surface-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .file-size {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .remove-file {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--danger);
+            border: none;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .upload-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .upload-btn:active:not(:disabled) {
+            opacity: 0.8;
+        }
+
+        .status-message {
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .status-message.success {
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid var(--success);
+            color: var(--success);
+            display: block;
+        }
+
+        .status-message.error {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            display: block;
+        }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 10px 20px;
+            padding-bottom: max(env(safe-area-inset-bottom), 10px);
+            display: flex;
+            justify-content: space-around;
+            z-index: 100;
+        }
+
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text-secondary);
+            padding: 8px 0;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-icon {
+            font-size: 24px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .nav-label {
+            font-size: 11px;
+        }
+
+        .material-symbols-rounded {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        .loading {
+            display: none;
+        }
+
+        .loading.show {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Password Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 400px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface-light);
+            color: var(--text);
+            font-size: 15px;
+        }
+
+        .modal-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .modal-btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+
+        .modal-btn-secondary {
+            background: var(--surface-light);
+            color: var(--text);
+        }
+
+        .modal-btn:active {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <button class="back-btn" onclick="goBack()">
+            <span class="material-symbols-rounded">arrow_back</span>
+        </button>
+        <h1>Upload Statement</h1>
+    </div>
+
+    <!-- Content -->
+    <div class="upload-content">
+        <!-- Upload Area -->
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">
+                <span class="material-symbols-rounded" style="font-size: 64px;">cloud_upload</span>
+            </div>
+            <div class="upload-title">Upload Bank Statement</div>
+            <div class="upload-subtitle">Drag and drop or click to browse</div>
+            <button class="browse-btn">
+                <span class="material-symbols-rounded">folder_open</span>
+                Choose File
+            </button>
+        </div>
+
+        <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.pdf" onchange="handleFileSelect(event)">
+
+        <!-- File Preview -->
+        <div class="file-preview" id="filePreview">
+            <div class="file-icon">
+                <span class="material-symbols-rounded">description</span>
+            </div>
+            <div class="file-info">
+                <div class="file-name" id="fileName">filename.csv</div>
+                <div class="file-size" id="fileSize">0 KB</div>
+            </div>
+            <button class="remove-file" onclick="removeFile()">
+                <span class="material-symbols-rounded">close</span>
+            </button>
+        </div>
+
+        <!-- Upload Button -->
+        <button class="upload-btn" id="uploadBtn" onclick="uploadFile()" disabled>
+            <span class="loading" id="loadingSpinner"></span>
+            <span id="uploadBtnText">Upload Statement</span>
+        </button>
+
+        <!-- Status Message -->
+        <div class="status-message" id="statusMessage"></div>
+
+        <!-- Supported Formats -->
+        <div class="info-card">
+            <div class="info-title">
+                <span class="material-symbols-rounded">info</span>
+                Supported Formats
+            </div>
+            <ul class="info-list">
+                <li>CSV files (.csv)</li>
+                <li>Excel files (.xls, .xlsx)</li>
+                <li>PDF bank statements (.pdf)</li>
+            </ul>
+        </div>
+
+        <!-- Tips -->
+        <div class="info-card">
+            <div class="info-title">
+                <span class="material-symbols-rounded">lightbulb</span>
+                Tips for Best Results
+            </div>
+            <ul class="info-list">
+                <li>Use your bank's official statement export</li>
+                <li>Ensure the file contains transaction details</li>
+                <li>File size should be under 10MB</li>
+                <li>PDF statements work best from major banks</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Bottom Nav -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">home</span></span>
+            <span class="nav-label">Home</span>
+        </a>
+        <a href="transactions.html" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">credit_card</span></span>
+            <span class="nav-label">Transactions</span>
+        </a>
+        <a href="#" onclick="alert('Analytics coming soon!'); return false;" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">analytics</span></span>
+            <span class="nav-label">Analytics</span>
+        </a>
+        <a href="profile.html" class="nav-item">
+            <span class="nav-icon"><span class="material-symbols-rounded">person</span></span>
+            <span class="nav-label">Profile</span>
+        </a>
+    </nav>
+
+    <!-- Password Modal -->
+    <div class="modal-overlay" id="passwordModal">
+        <div class="modal-content">
+            <div class="modal-title">
+                <span class="material-symbols-rounded">lock</span>
+                Password Required
+            </div>
+            <div class="modal-subtitle">This PDF is password-protected. Please enter the password to continue.</div>
+            <div class="input-group">
+                <label class="input-label">PDF Password</label>
+                <input type="password" class="modal-input" id="pdfPassword" placeholder="Enter password">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-secondary" onclick="closePasswordModal()">Cancel</button>
+                <button class="modal-btn modal-btn-primary" onclick="submitWithPassword()">Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = window.API_BASE_URL || 'http://54.146.252.207:5000';
+        const API_BASE = `${API_BASE_URL}/api`;
+        let selectedFile = null;
+
+        // Drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        }
+
+        function handleFile(file) {
+            // Validate file type
+            const validTypes = ['.csv', '.xls', '.xlsx', '.pdf'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            
+            if (!validTypes.includes(fileExt)) {
+                showStatus('Please select a valid file format (CSV, XLS, XLSX, or PDF)', 'error');
+                return;
+            }
+
+            // Validate file size (10MB max)
+            if (file.size > 10 * 1024 * 1024) {
+                showStatus('File size must be under 10MB', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            
+            // Show file preview
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('filePreview').classList.add('show');
+            document.getElementById('uploadBtn').disabled = false;
+            
+            // Hide status message
+            document.getElementById('statusMessage').style.display = 'none';
+        }
+
+        function removeFile() {
+            selectedFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('filePreview').classList.remove('show');
+            document.getElementById('uploadBtn').disabled = true;
+            document.getElementById('statusMessage').style.display = 'none';
+        }
+
+        async function uploadFile() {
+            if (!selectedFile) return;
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = 'login.html', 2000);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            // Show loading
+            document.getElementById('loadingSpinner').classList.add('show');
+            document.getElementById('uploadBtnText').textContent = 'Uploading...';
+            document.getElementById('uploadBtn').disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('Statement uploaded successfully! Processing transactions...', 'success');
+                    
+                    // Redirect to transactions after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = 'transactions.html';
+                    }, 2000);
+                } else if (response.status === 401) {
+                    // Password required
+                    const data = await response.json();
+                    if (data.status === 'password_required') {
+                        resetUploadButton();
+                        showPasswordModal(data.filename);
+                    } else {
+                        showStatus('Unauthorized. Please login again.', 'error');
+                        resetUploadButton();
+                    }
+                } else {
+                    const error = await response.json();
+                    showStatus(error.message || error.error || 'Upload failed. Please try again.', 'error');
+                    resetUploadButton();
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showStatus('Network error. Please check your connection and try again.', 'error');
+                resetUploadButton();
+            }
+        }
+
+        function resetUploadButton() {
+            document.getElementById('loadingSpinner').classList.remove('show');
+            document.getElementById('uploadBtnText').textContent = 'Upload Statement';
+            document.getElementById('uploadBtn').disabled = false;
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = 'status-message ' + type;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        // Password Modal Functions
+        function showPasswordModal(filename) {
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('pdfPassword').value = '';
+            document.getElementById('pdfPassword').focus();
+        }
+
+        function closePasswordModal() {
+            document.getElementById('passwordModal').classList.remove('show');
+        }
+
+        async function submitWithPassword() {
+            const password = document.getElementById('pdfPassword').value;
+            
+            if (!password) {
+                alert('Please enter a password');
+                return;
+            }
+
+            closePasswordModal();
+
+            if (!selectedFile) return;
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = 'login.html', 2000);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('password', password);
+
+            // Show loading
+            document.getElementById('loadingSpinner').classList.add('show');
+            document.getElementById('uploadBtnText').textContent = 'Uploading with password...';
+            document.getElementById('uploadBtn').disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('Statement uploaded successfully! Processing transactions...', 'success');
+                    
+                    // Redirect to transactions after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = 'transactions.html';
+                    }, 2000);
+                } else if (response.status === 401) {
+                    const data = await response.json();
+                    if (data.status === 'password_required') {
+                        showStatus('Incorrect password. Please try again.', 'error');
+                        resetUploadButton();
+                        setTimeout(() => showPasswordModal(data.filename), 1000);
+                    } else {
+                        showStatus('Unauthorized. Please login again.', 'error');
+                        resetUploadButton();
+                    }
+                } else {
+                    const error = await response.json();
+                    showStatus(error.message || error.error || 'Upload failed. Please try again.', 'error');
+                    resetUploadButton();
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showStatus('Network error. Please check your connection and try again.', 'error');
+                resetUploadButton();
+            }
+        }
+    </script>
+</body>
+</html>
