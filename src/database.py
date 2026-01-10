@@ -194,6 +194,21 @@ class Category(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class AppLog(Base):
+    """Application logs"""
+    __tablename__ = 'app_logs'
+    
+    id = Column(Integer, primary_key=True, index=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    level = Column(String(20), nullable=False, index=True)
+    logger_name = Column(String(100))
+    message = Column(Text, nullable=False)
+    module = Column(String(100))
+    func_name = Column(String(100))
+    line_no = Column(Integer)
+    exception = Column(Text)
+
+
 def init_db():
     """Initialize database tables"""
     Base.metadata.create_all(bind=engine)

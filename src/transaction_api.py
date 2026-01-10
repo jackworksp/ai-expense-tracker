@@ -61,16 +61,60 @@ console_handler.setLevel(logging.INFO)
 console_handler.setFormatter(simple_formatter)
 console_handler.addFilter(lambda record: record.name != 'sqlalchemy.engine')
 
-# Configure root logger
-logging.basicConfig(
-    level=logging.INFO,
-    handlers=[app_handler, error_handler, console_handler]
-)
+from .database import SessionLocal, AppLog
 
 logger = logging.getLogger(__name__)
+
+# Database Log Handler
+class DBHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            # Skip database logging for SQL queries to prevent infinite recursion
+            if record.name == 'sqlalchemy.engine' or record.name == 'sql_queries':
+                return
+                
+            # Create a new session for logging
+            session = SessionLocal()
+            
+            # Format message
+            msg = self.format(record)
+            
+            log_entry = AppLog(
+                timestamp=datetime.fromtimestamp(record.created),
+                level=record.levelname,
+                logger_name=record.name,
+                message=msg,
+                module=record.module,
+                func_name=record.funcName,
+                line_no=record.lineno,
+                exception=record.exc_text
+            )
+            
+            session.add(log_entry)
+            session.commit()
+            session.close()
+        except Exception:
+            self.handleError(record)
+
+# 4. Database handler
+db_handler = DBHandler()
+db_handler.setLevel(logging.INFO)
+db_handler.setFormatter(simple_formatter)
+# Add filter to explicitely prevent recursion
+db_handler.addFilter(lambda record: record.name not in ['sqlalchemy.engine', 'sql_queries'])
+
+# Update root logger configuration
+logging.basicConfig(
+    level=logging.INFO,
+    handlers=[app_handler, error_handler, console_handler, db_handler]
+)
+# Note: basicConfig does nothing if handlers are already configured, we need to add it manually if so
+logging.getLogger().addHandler(db_handler)
+
 logger.info(f"📝 Application logs: {os.path.abspath('logs/app.log')}")
 logger.info(f"📝 Error logs: {os.path.abspath('logs/errors.log')}")
 logger.info(f"📝 SQL logs: {os.path.abspath('logs/sql.log')} (when DEBUG_SQL=true)")
+logger.info(f"📝 Database logs: enabled in 'app_logs' table")
 
 # Get the parent directory (project root) for templates and static files
 import pathlib
