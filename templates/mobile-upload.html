@@ -518,103 +518,6 @@ Date,Description,Debit,Credit,Balance
                 Selecting your bank improves parsing accuracy
             </p>
         </div>
-        <!-- ... existing code ... -->
-
-    <script>
-        // ... existing script ...
-        
-        /* SMS Scanning Logic */
-        async function scanSMS() {
-            // Check if running in Cordova/Capacitor environment
-            if (typeof window.SMS === 'undefined') {
-                alert('SMS scanning is only available on the Android app.');
-                return;
-            }
-
-            const token = localStorage.getItem('auth_token');
-            if (!token) {
-                showStatus('Please login first', 'error');
-                return;
-            }
-
-            // Check Permissions first
-            const permissions = window.cordova.plugins.permissions;
-            const permissionList = [
-                permissions.READ_SMS
-            ];
-            
-            permissions.checkPermission(permissions.READ_SMS, function(status) {
-                if (status.hasPermission) {
-                    readSMSMessages();
-                } else {
-                    permissions.requestPermission(permissions.READ_SMS, function(status) {
-                        if (status.hasPermission) {
-                            readSMSMessages();
-                        } else {
-                            alert("SMS Read permission is required to scan transactions.");
-                        }
-                    }, function() {
-                        alert("Permission request failed.");
-                    });
-                }
-            }, function() {
-                 // If check fails, try requesting anyway or assume direct call works (plugin dependent)
-                 readSMSMessages();
-            });
-        }
-
-        function readSMSMessages() {
-            showStatus('Scanning SMS inbox...', 'success');
-            
-            const filter = {
-                box: 'inbox',
-                maxCount: 300, // Look at last 300 messages
-            };
-
-            window.SMS.listSMS(filter, async function(data) {
-                if (!Array.isArray(data) || data.length === 0) {
-                     showStatus('No SMS messages found.', 'error');
-                     return;
-                }
-                
-                await sendSMSToBackend(data);
-                
-            }, function(err) {
-                console.error(err);
-                showStatus('Error reading SMS: ' + err, 'error');
-            });
-        }
-
-        async function sendSMSToBackend(messages) {
-            const token = localStorage.getItem('auth_token');
-            showStatus(`Analyzing ${messages.length} messages...`, 'success');
-
-            try {
-                const response = await fetch(`${API_BASE}/parse-sms`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ messages: messages })
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    showStatus(data.message, 'success');
-                     setTimeout(() => {
-                        window.location.href = 'transactions.html';
-                    }, 2000);
-                } else {
-                    const err = await response.json();
-                    showStatus(err.error || 'Failed to analyze SMS', 'error');
-                }
-            } catch (e) {
-                showStatus('Server error: ' + e.message, 'error');
-            }
-        }
-        
-    </script>
 
         <!-- File Preview -->
         <div class="file-preview" id="filePreview">
@@ -731,6 +634,94 @@ Date,Description,Debit,Credit,Balance
         const API_BASE = `${API_BASE_URL}/api`;
         let selectedFile = null;
 
+        /* SMS Scanning Logic */
+        async function scanSMS() {
+            // Check if running in Cordova/Capacitor environment
+            if (typeof window.SMS === 'undefined') {
+                alert('SMS scanning is only available on the Android app.');
+                return;
+            }
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                return;
+            }
+
+            // Check Permissions first
+            const permissions = window.cordova.plugins.permissions;
+
+            permissions.checkPermission(permissions.READ_SMS, function(status) {
+                if (status.hasPermission) {
+                    readSMSMessages();
+                } else {
+                    permissions.requestPermission(permissions.READ_SMS, function(status) {
+                        if (status.hasPermission) {
+                            readSMSMessages();
+                        } else {
+                            alert("SMS Read permission is required to scan transactions.");
+                        }
+                    }, function() {
+                        alert("Permission request failed.");
+                    });
+                }
+            }, function() {
+                 // If check fails, try requesting anyway or assume direct call works (plugin dependent)
+                 readSMSMessages();
+            });
+        }
+
+        function readSMSMessages() {
+            showStatus('Scanning SMS inbox...', 'success');
+
+            const filter = {
+                box: 'inbox',
+                maxCount: 300, // Look at last 300 messages
+            };
+
+            window.SMS.listSMS(filter, async function(data) {
+                if (!Array.isArray(data) || data.length === 0) {
+                     showStatus('No SMS messages found.', 'error');
+                     return;
+                }
+
+                await sendSMSToBackend(data);
+
+            }, function(err) {
+                console.error(err);
+                showStatus('Error reading SMS: ' + err, 'error');
+            });
+        }
+
+        async function sendSMSToBackend(messages) {
+            const token = localStorage.getItem('auth_token');
+            showStatus(`Analyzing ${messages.length} messages...`, 'success');
+
+            try {
+                const response = await fetch(`${API_BASE}/parse-sms`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ messages: messages })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(data.message, 'success');
+                     setTimeout(() => {
+                        window.location.href = 'transactions.html';
+                    }, 2000);
+                } else {
+                    const err = await response.json();
+                    showStatus(err.error || 'Failed to analyze SMS', 'error');
+                }
+            } catch (e) {
+                showStatus('Server error: ' + e.message, 'error');
+            }
+        }
+
         // Drag and drop
         const uploadArea = document.getElementById('uploadArea');
         uploadArea.addEventListener('dragover', (e) => {
@@ -796,7 +787,6 @@ Date,Description,Debit,Credit,Balance
             document.getElementById('uploadBtn').disabled = false;
             
             // Show format selector for PDF files
-            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
             if (fileExt === '.pdf') {
                 document.getElementById('formatSelector').style.display = 'block';
             } else {
@@ -844,7 +834,7 @@ Date,Description,Debit,Credit,Balance
             formData.append('file', file);
             
             // Show loading
-            showStatus('Processing CSV data...', 'info');
+            showStatus('Processing CSV data...', 'success');
             
             try {
                 const response = await fetch(`${API_BASE}/upload`, {
@@ -949,14 +939,6 @@ Date,Description,Debit,Credit,Balance
             const statusEl = document.getElementById('statusMessage');
             statusEl.textContent = message;
             statusEl.className = 'status-message ' + type;
-        }
-
-        function formatFileSize(bytes) {
-            if (bytes === 0) return '0 Bytes';
-            const k = 1024;
-            const sizes = ['Bytes', 'KB', 'MB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
         }
 
         function goBack() {
