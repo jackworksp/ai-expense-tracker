@@ -727,7 +727,7 @@ Date,Description,Debit,Credit,Balance
     </div>
 
     <script>
-        const API_BASE_URL = window.API_BASE_URL || 'http://54.146.252.207:5000';
+        const API_BASE_URL = window.API_BASE_URL || window.location.origin;
         const API_BASE = `${API_BASE_URL}/api`;
         let selectedFile = null;
 

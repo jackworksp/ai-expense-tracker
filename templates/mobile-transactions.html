@@ -551,7 +551,7 @@
     <script>
         // Fallback if injection fails
         if (!window.API_BASE_URL) {
-            window.API_BASE_URL = 'http://54.146.252.207:5000';
+            window.API_BASE_URL = window.location.origin;
         }
         const TRANSACTIONS_API = window.API_BASE_URL + '/api/transactions';
         
