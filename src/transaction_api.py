@@ -333,7 +333,7 @@ class TransactionProcessor:
                     'day_of_month': date_value.day,
                     'month': date_value.month,
                     'is_weekend': 1 if date_value.dayofweek >= 5 else 0,
-                    'is_month_end': 1 if date_value.day >= 25 else 0,
+                    'is_month_end': 1 if date_value.is_month_end else 0,
                 })
 
             text_features.update(date_features)
@@ -539,7 +539,7 @@ def upload_and_prepare():
         
         # Check if it's a PDF
         if extension == '.pdf':
-            from pdf_parser import PDFStatementParser
+            from .pdf_parser import PDFStatementParser
             
             pdf_parser = PDFStatementParser()
             
@@ -1022,12 +1022,13 @@ def parse_sms():
         
         auth_header = request.headers.get('Authorization')
         user_id = None
-        if auth_header:
+        if auth_header and auth_header.startswith('Bearer '):
             try:
-                token = auth_header.split(' ')[1]
+                token = auth_header.split(' ', 1)[1]
                 payload = decode_token(token)
                 user_id = payload['user_id']
-            except: pass
+            except Exception:
+                pass
             
         if user_id:
             db = SessionLocal()
@@ -1042,6 +1043,10 @@ def parse_sms():
 
                     amt = float(row['Withdrawal']) if row['Withdrawal'] > 0 else float(row['Deposit'])
                     typ = 'Debit' if row['Withdrawal'] > 0 else 'Credit'
+
+                    # Skip transactions with zero amount
+                    if amt == 0:
+                        continue
                     
                     txn = Transaction(
                         user_id=user_id,
@@ -1076,10 +1081,10 @@ def get_user_profile():
     db = SessionLocal()
     try:
         auth_header = request.headers.get('Authorization')
-        if not auth_header:
-             return jsonify({'error': 'Missing token'}), 401
-             
-        token = auth_header.split(' ')[1]
+        if not auth_header or not auth_header.startswith('Bearer '):
+             return jsonify({'error': 'Missing or malformed token'}), 401
+
+        token = auth_header.split(' ', 1)[1]
         payload = decode_token(token)
         user_id = payload['user_id']
         

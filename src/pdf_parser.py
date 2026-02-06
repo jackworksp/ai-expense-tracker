@@ -659,7 +659,7 @@ class PDFStatementParser:
                     cleaned_values = [float(re.sub(r'[^\d.]', '', x)) for x in amount_values]
                     
                     balance = cleaned_values[-1]
-                    transaction_amt = cleaned_values[-2] if len(cleaned_values) >= 2 else 0
+                    transaction_amt = cleaned_values[-2] if len(cleaned_values) >= 2 else 0.0
                     
                     deposit = 0.0
                     withdrawal = 0.0
@@ -700,14 +700,24 @@ class PDFStatementParser:
                         # Extracted amount: transaction_amt
                         # Expected amount: absolute_delta
                         
+                        # Determine the correct transaction amount based on direction
+                        # In the 3-value case, deposit=cleaned_values[-3], withdrawal=cleaned_values[-2]
+                        # Use the value matching the direction, or fall back to the balance delta
+                        if is_withdrawal_bal:
+                            directional_amt = withdrawal if withdrawal > 0 else transaction_amt
+                        elif is_deposit_bal:
+                            directional_amt = deposit if deposit > 0 else transaction_amt
+                        else:
+                            directional_amt = transaction_amt
+
                         # Check if extracted amount is roughly equal to expected amount
-                        if abs(absolute_delta - transaction_amt) < 1.0:
+                        if abs(absolute_delta - directional_amt) < 1.0:
                              # All good, just ensure direction is correct
                              if is_withdrawal_bal:
-                                 transaction['Withdrawal'] = transaction_amt
+                                 transaction['Withdrawal'] = directional_amt
                                  transaction['Deposit'] = 0.0
                              elif is_deposit_bal:
-                                 transaction['Deposit'] = transaction_amt
+                                 transaction['Deposit'] = directional_amt
                                  transaction['Withdrawal'] = 0.0
                         
                         else:
