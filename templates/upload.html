@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Upload Statement - AI Expense Tracker</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+            --background: #0f0f1e;
+            --surface: #1a1a2e;
+            --surface-light: #25254a;
+            --text: #ffffff;
+            --text-secondary: #a0a0c0;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .material-symbols-rounded {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        /* Top Navigation */
+        .top-nav {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            height: 64px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 700;
+            margin-right: 40px;
+            color: var(--text);
+            text-decoration: none;
+        }
+
+        .nav-brand-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 5px;
+            flex: 1;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 16px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover { color: var(--text); background: var(--surface-light); }
+        .nav-link.active { color: var(--primary); background: rgba(102, 126, 234, 0.1); }
+
+        .nav-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .logout-btn {
+            padding: 8px 16px;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .logout-btn:hover { background: var(--danger); color: white; }
+
+        /* Main Content */
+        .main-content {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 30px;
+        }
+
+        .page-title {
+            font-size: 24px;
+            margin-bottom: 6px;
+        }
+
+        .page-subtitle {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        /* Upload Grid */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .upload-grid { grid-template-columns: 1fr; }
+            .top-nav { padding: 0 15px; }
+            .nav-brand { margin-right: 15px; font-size: 16px; }
+            .nav-link span:not(.material-symbols-rounded) { display: none; }
+            .main-content { padding: 20px 15px; }
+        }
+
+        /* Upload Area */
+        .upload-area {
+            background: var(--surface);
+            border: 2px dashed var(--border);
+            border-radius: 20px;
+            padding: 50px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            grid-column: 1 / -1;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: var(--surface-light);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary);
+            background: var(--surface-light);
+            border-style: solid;
+        }
+
+        .upload-icon {
+            font-size: 56px;
+            color: var(--primary);
+            margin-bottom: 16px;
+        }
+
+        .upload-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upload-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .browse-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.2s;
+        }
+
+        .browse-btn:hover { opacity: 0.9; }
+
+        input[type="file"] { display: none; }
+
+        /* Paste CSV Section */
+        .paste-section {
+            grid-column: 1 / -1;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .csv-textarea {
+            width: 100%;
+            min-height: 160px;
+            padding: 14px;
+            background: var(--surface-light);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 13px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            resize: vertical;
+            margin-bottom: 14px;
+        }
+
+        .csv-textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .process-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .process-btn:hover { opacity: 0.9; }
+
+        /* Bank Format & File Preview */
+        .file-preview {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .file-preview.show { display: flex; }
+
+        .file-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: var(--surface-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .file-info { flex: 1; }
+
+        .file-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .file-size {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .remove-file {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--danger);
+            border: none;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .remove-file:hover { opacity: 0.8; }
+
+        /* Format Selector */
+        .format-selector {
+            display: none;
+            margin-bottom: 20px;
+        }
+
+        .format-selector.show { display: block; }
+
+        .format-select {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--surface-light);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+
+        .format-select:focus { outline: none; border-color: var(--primary); }
+
+        /* Upload Button */
+        .upload-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            transition: opacity 0.2s;
+        }
+
+        .upload-btn:hover:not(:disabled) { opacity: 0.9; }
+        .upload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .loading {
+            display: none;
+        }
+
+        .loading.show {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Status Messages */
+        .status-message {
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 14px;
+        }
+
+        .status-message.success {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid var(--success);
+            color: var(--success);
+            display: block;
+        }
+
+        .status-message.error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            display: block;
+        }
+
+        .status-message.info {
+            background: rgba(102, 126, 234, 0.15);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            display: block;
+        }
+
+        /* Info Cards */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .info-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .info-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .info-list li {
+            padding: 6px 0 6px 20px;
+            position: relative;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .info-list li:before {
+            content: "";
+            position: absolute;
+            left: 6px;
+            top: 14px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--primary);
+        }
+
+        .format-guide {
+            background: var(--surface-light);
+            border-radius: 10px;
+            padding: 14px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .format-guide .label { color: var(--primary); margin-bottom: 6px; }
+        .format-guide .sep { color: var(--text-secondary); margin: 6px 0; }
+
+        /* Divider */
+        .section-divider {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 13px;
+            margin: 16px 0;
+            position: relative;
+        }
+
+        .section-divider::before,
+        .section-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: calc(50% - 20px);
+            height: 1px;
+            background: var(--border);
+        }
+
+        .section-divider::before { left: 0; }
+        .section-divider::after { right: 0; }
+
+        /* Password Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            padding: 20px;
+        }
+
+        .modal-overlay.show { display: flex; }
+
+        .modal-content {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 440px;
+            width: 100%;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .input-group { margin-bottom: 20px; }
+
+        .input-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface-light);
+            color: var(--text);
+            font-size: 15px;
+        }
+
+        .modal-input:focus { outline: none; border-color: var(--primary); }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .modal-btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+
+        .modal-btn-secondary {
+            background: var(--surface-light);
+            color: var(--text);
+        }
+
+        .modal-btn:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <!-- Top Navigation -->
+    <nav class="top-nav">
+        <a href="/" class="nav-brand">
+            <div class="nav-brand-icon">
+                <span class="material-symbols-rounded" style="font-size: 20px; color: white;">account_balance_wallet</span>
+            </div>
+            <span>AI Expense Tracker</span>
+        </a>
+        <div class="nav-links">
+            <a href="/" class="nav-link">
+                <span class="material-symbols-rounded">home</span>
+                <span>Home</span>
+            </a>
+            <a href="/transactions" class="nav-link">
+                <span class="material-symbols-rounded">receipt_long</span>
+                <span>Transactions</span>
+            </a>
+            <a href="/upload" class="nav-link active">
+                <span class="material-symbols-rounded">cloud_upload</span>
+                <span>Upload</span>
+            </a>
+            <a href="/dashboard" class="nav-link">
+                <span class="material-symbols-rounded">person</span>
+                <span>Profile</span>
+            </a>
+        </div>
+        <div class="nav-user">
+            <button class="logout-btn" onclick="logout()">
+                <span class="material-symbols-rounded" style="font-size: 18px;">logout</span>
+                Logout
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <h1 class="page-title">Upload Statement</h1>
+        <p class="page-subtitle">Upload your bank statement or paste CSV data to import transactions</p>
+
+        <!-- Upload Area -->
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">
+                <span class="material-symbols-rounded" style="font-size: 56px;">cloud_upload</span>
+            </div>
+            <div class="upload-title">Drag & Drop or Click to Upload</div>
+            <div class="upload-subtitle">Supports CSV, Excel (.xls, .xlsx), and PDF bank statements (max 10MB)</div>
+            <button class="browse-btn" onclick="event.stopPropagation();">
+                <span class="material-symbols-rounded">folder_open</span>
+                Browse Files
+            </button>
+        </div>
+
+        <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.pdf" onchange="handleFileSelect(event)">
+
+        <!-- File Preview -->
+        <div class="file-preview" id="filePreview">
+            <div class="file-icon">
+                <span class="material-symbols-rounded">description</span>
+            </div>
+            <div class="file-info">
+                <div class="file-name" id="fileName">filename.csv</div>
+                <div class="file-size" id="fileSize">0 KB</div>
+            </div>
+            <button class="remove-file" onclick="removeFile()">
+                <span class="material-symbols-rounded">close</span>
+            </button>
+        </div>
+
+        <!-- Bank Format Selector -->
+        <div class="card format-selector" id="formatSelector">
+            <div class="card-title">
+                <span class="material-symbols-rounded" style="color: var(--primary);">account_balance</span>
+                Select Bank Format
+            </div>
+            <select id="bankFormat" class="format-select">
+                <option value="auto">Auto Detect</option>
+                <option value="icici">ICICI Bank</option>
+                <option value="hdfc">HDFC Bank</option>
+                <option value="sbi">SBI</option>
+                <option value="axis">Axis Bank</option>
+                <option value="kotak">Kotak Mahindra</option>
+                <option value="pnb">Punjab National Bank</option>
+                <option value="bob">Bank of Baroda</option>
+                <option value="canara">Canara Bank</option>
+                <option value="union">Union Bank</option>
+                <option value="idbi">IDBI Bank</option>
+                <option value="generic">Generic (CSV with Date, Description, Amount)</option>
+            </select>
+            <p style="font-size: 12px; color: var(--text-secondary);">Selecting your bank improves parsing accuracy</p>
+        </div>
+
+        <!-- Upload Button -->
+        <button class="upload-btn" id="uploadBtn" onclick="uploadFile()" disabled>
+            <span class="loading" id="loadingSpinner"></span>
+            <span id="uploadBtnText">Upload Statement</span>
+        </button>
+
+        <!-- Status Message -->
+        <div class="status-message" id="statusMessage"></div>
+
+        <div class="section-divider">OR</div>
+
+        <!-- Paste CSV Section -->
+        <div class="card paste-section">
+            <div class="card-title">
+                <span class="material-symbols-rounded" style="color: var(--primary);">content_paste</span>
+                Paste CSV Data
+            </div>
+            <textarea id="csvTextArea" class="csv-textarea" placeholder="Paste your CSV data here...
+Example:
+Date,Description,Debit,Credit,Balance
+10/01/2026,UPI Payment,500,,10000
+10/01/2026,Salary,,50000,60000"></textarea>
+            <button class="process-btn" onclick="processCSVText()">
+                <span class="material-symbols-rounded">upload</span>
+                Process CSV Data
+            </button>
+        </div>
+
+        <!-- Info Cards -->
+        <div class="info-grid">
+            <div class="info-card">
+                <div class="info-title">
+                    <span class="material-symbols-rounded" style="color: var(--primary);">info</span>
+                    Supported Formats
+                </div>
+                <ul class="info-list">
+                    <li>CSV files (.csv)</li>
+                    <li>Excel files (.xls, .xlsx)</li>
+                    <li>PDF bank statements (.pdf)</li>
+                    <li>Password-protected PDFs supported</li>
+                </ul>
+            </div>
+
+            <div class="info-card">
+                <div class="info-title">
+                    <span class="material-symbols-rounded" style="color: var(--warning);">lightbulb</span>
+                    Tips for Best Results
+                </div>
+                <ul class="info-list">
+                    <li>Use your bank's official statement export</li>
+                    <li>Ensure the file contains transaction details</li>
+                    <li>File size should be under 10MB</li>
+                    <li>PDF statements work best from major banks</li>
+                </ul>
+            </div>
+
+            <div class="info-card" style="grid-column: 1 / -1;">
+                <div class="info-title">
+                    <span class="material-symbols-rounded" style="color: var(--success);">table_chart</span>
+                    CSV Format Requirements
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">Your CSV should include these columns:</p>
+                <div class="format-guide">
+                    <div class="label">Required:</div>
+                    <div>Date, Description, Amount</div>
+                    <div class="sep">OR</div>
+                    <div>Date, Narration, Debit, Credit</div>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-top: 12px;">
+                    Supported columns: Date, Txn Date, Description, Narration, Particulars, Remarks, Debit, Credit, Withdrawal, Deposit, Amount, Balance
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Modal -->
+    <div class="modal-overlay" id="passwordModal">
+        <div class="modal-content">
+            <div class="modal-title">
+                <span class="material-symbols-rounded">lock</span>
+                Password Required
+            </div>
+            <div class="modal-subtitle">This PDF is password-protected. Please enter the password to continue.</div>
+            <div class="input-group">
+                <label class="input-label">PDF Password</label>
+                <input type="password" class="modal-input" id="pdfPassword" placeholder="Enter password">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-secondary" onclick="closePasswordModal()">Cancel</button>
+                <button class="modal-btn modal-btn-primary" onclick="submitWithPassword()">Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        let selectedFile = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('auth_token');
+            if (!token) { window.location.href = '/login'; return; }
+        });
+
+        // Drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) handleFile(files[0]);
+        });
+
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            if (files.length > 0) handleFile(files[0]);
+        }
+
+        function handleFile(file) {
+            const validTypes = ['.csv', '.xls', '.xlsx', '.pdf'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+
+            if (!validTypes.includes(fileExt)) {
+                showStatus('Please select a valid file format (CSV, XLS, XLSX, or PDF)', 'error');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                showStatus('File size must be under 10MB', 'error');
+                return;
+            }
+
+            selectedFile = file;
+
+            // Show file preview, hide upload area
+            document.getElementById('uploadArea').style.display = 'none';
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('filePreview').classList.add('show');
+            document.getElementById('uploadBtn').disabled = false;
+
+            // Show format selector for PDF
+            if (fileExt === '.pdf') {
+                document.getElementById('formatSelector').classList.add('show');
+            } else {
+                document.getElementById('formatSelector').classList.remove('show');
+            }
+
+            document.getElementById('statusMessage').style.display = 'none';
+        }
+
+        function removeFile() {
+            selectedFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('uploadArea').style.display = '';
+            document.getElementById('filePreview').classList.remove('show');
+            document.getElementById('uploadBtn').disabled = true;
+            document.getElementById('statusMessage').style.display = 'none';
+            document.getElementById('formatSelector').classList.remove('show');
+        }
+
+        async function uploadFile() {
+            if (!selectedFile) return;
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = '/login', 2000);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            const bankFormat = document.getElementById('bankFormat').value;
+            if (bankFormat && bankFormat !== 'auto') {
+                formData.append('bank_format', bankFormat);
+            }
+
+            document.getElementById('loadingSpinner').classList.add('show');
+            document.getElementById('uploadBtnText').textContent = 'Uploading...';
+            document.getElementById('uploadBtn').disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(`Statement uploaded successfully! Processed ${data.total_transactions || ''} transactions.`, 'success');
+                    setTimeout(() => { window.location.href = '/transactions'; }, 2000);
+                } else if (response.status === 401) {
+                    const data = await response.json();
+                    if (data.status === 'password_required') {
+                        resetUploadButton();
+                        showPasswordModal();
+                    } else {
+                        showStatus('Unauthorized. Please login again.', 'error');
+                        resetUploadButton();
+                    }
+                } else {
+                    const error = await response.json();
+                    showStatus(error.message || error.error || 'Upload failed. Please try again.', 'error');
+                    resetUploadButton();
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showStatus('Network error. Please check your connection and try again.', 'error');
+                resetUploadButton();
+            }
+        }
+
+        async function processCSVText() {
+            const csvText = document.getElementById('csvTextArea').value.trim();
+            if (!csvText) {
+                showStatus('Please paste CSV data first', 'error');
+                return;
+            }
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = '/login', 2000);
+                return;
+            }
+
+            const blob = new Blob([csvText], { type: 'text/csv' });
+            const file = new File([blob], 'pasted_data.csv', { type: 'text/csv' });
+            const formData = new FormData();
+            formData.append('file', file);
+
+            showStatus('Processing CSV data...', 'info');
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(`Success! Processed ${data.total_transactions || 'your'} transactions.`, 'success');
+                    document.getElementById('csvTextArea').value = '';
+                    setTimeout(() => { window.location.href = '/transactions'; }, 2000);
+                } else {
+                    const data = await response.json();
+                    showStatus(data.error || 'Failed to process CSV data', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showStatus('Error processing CSV data. Please try again.', 'error');
+            }
+        }
+
+        function resetUploadButton() {
+            document.getElementById('loadingSpinner').classList.remove('show');
+            document.getElementById('uploadBtnText').textContent = 'Upload Statement';
+            document.getElementById('uploadBtn').disabled = false;
+        }
+
+        function showStatus(message, type) {
+            const el = document.getElementById('statusMessage');
+            el.textContent = message;
+            el.className = 'status-message ' + type;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Password Modal
+        function showPasswordModal() {
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('pdfPassword').value = '';
+            document.getElementById('pdfPassword').focus();
+        }
+
+        function closePasswordModal() {
+            document.getElementById('passwordModal').classList.remove('show');
+        }
+
+        async function submitWithPassword() {
+            const password = document.getElementById('pdfPassword').value;
+            if (!password) { alert('Please enter a password'); return; }
+
+            closePasswordModal();
+            if (!selectedFile) return;
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                showStatus('Please login first', 'error');
+                setTimeout(() => window.location.href = '/login', 2000);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('password', password);
+
+            document.getElementById('loadingSpinner').classList.add('show');
+            document.getElementById('uploadBtnText').textContent = 'Uploading with password...';
+            document.getElementById('uploadBtn').disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('Statement uploaded successfully! Processing transactions...', 'success');
+                    setTimeout(() => { window.location.href = '/transactions'; }, 2000);
+                } else if (response.status === 401) {
+                    const data = await response.json();
+                    if (data.status === 'password_required') {
+                        showStatus('Incorrect password. Please try again.', 'error');
+                        resetUploadButton();
+                        setTimeout(() => showPasswordModal(), 1000);
+                    } else {
+                        showStatus('Unauthorized. Please login again.', 'error');
+                        resetUploadButton();
+                    }
+                } else {
+                    const error = await response.json();
+                    showStatus(error.message || error.error || 'Upload failed. Please try again.', 'error');
+                    resetUploadButton();
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showStatus('Network error. Please check your connection and try again.', 'error');
+                resetUploadButton();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('user_info');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>

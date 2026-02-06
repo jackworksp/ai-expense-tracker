@@ -488,7 +488,7 @@ def dashboard():
 @app.route('/upload')
 def upload_page():
     """Serve the upload page."""
-    return render_template('index.html')
+    return render_template('upload.html')
 
 @app.route('/transactions')
 def transactions_page():
