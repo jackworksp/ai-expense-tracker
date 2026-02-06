@@ -8,7 +8,7 @@ const path = require('path');
 
 // Configuration
 const CONFIG = {
-    API_URL: process.env.API_URL || 'http://54.146.252.207:5000',
+    API_URL: process.env.API_URL || 'http://localhost:5000',
     wwwDir: path.join(__dirname, '..', 'www'),
     templatesDir: path.join(__dirname, '..', 'templates'),
     staticDir: path.join(__dirname, '..', 'static')
