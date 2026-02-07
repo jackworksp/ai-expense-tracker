@@ -3,7 +3,7 @@ Transaction Management API Routes
 Handles listing, adding, editing, deleting transactions
 """
 from flask import Blueprint, request, jsonify
-from sqlalchemy import extract, func
+from sqlalchemy import case, extract, func
 from datetime import datetime
 from .auth import login_required
 from .database import db_session, Transaction
@@ -90,44 +90,65 @@ def get_transactions(current_user):
 @transactions_bp.route('/summary', methods=['GET'])
 @login_required
 def get_summary(current_user):
-    """Get transaction summary grouped by month/year/category"""
+    """Get transaction summary grouped by month/year/category using SQL aggregations"""
     user_id = current_user['user_id']
-    
+
     # Get month/year from params
     month = request.args.get('month', type=int)
     year = request.args.get('year', type=int)
-    
-    query = db.query(Transaction).filter(Transaction.user_id == user_id)
-    
+
+    # Build shared filters
+    filters = [Transaction.user_id == user_id]
     if year:
-        query = query.filter(extract('year', Transaction.date) == year)
+        filters.append(extract('year', Transaction.date) == year)
     if month:
-        query = query.filter(extract('month', Transaction.date) == month)
-    
-    transactions = query.all()
-    
-    # Calculate totals
-    total_debit = sum(t.amount for t in transactions if t.transaction_type == 'Debit')
-    total_credit = sum(t.amount for t in transactions if t.transaction_type == 'Credit')
-    
-    # Category breakdown
+        filters.append(extract('month', Transaction.date) == month)
+
+    # --- Totals via SQL aggregation (single query) ---
+    totals = db.query(
+        func.coalesce(func.sum(
+            case((Transaction.transaction_type == 'Debit', Transaction.amount), else_=0)
+        ), 0).label('total_debit'),
+        func.coalesce(func.sum(
+            case((Transaction.transaction_type == 'Credit', Transaction.amount), else_=0)
+        ), 0).label('total_credit'),
+        func.count(Transaction.id).label('transaction_count')
+    ).filter(*filters).one()
+
+    total_debit = float(totals.total_debit)
+    total_credit = float(totals.total_credit)
+    transaction_count = int(totals.transaction_count)
+
+    # --- Category breakdown via SQL aggregation (single query) ---
+    category_col = func.coalesce(
+        Transaction.user_confirmed_category,
+        Transaction.predicted_category,
+        'Uncategorized'
+    )
+    breakdown_rows = db.query(
+        category_col.label('category'),
+        func.coalesce(func.sum(
+            case((Transaction.transaction_type == 'Debit', Transaction.amount), else_=0)
+        ), 0).label('debit'),
+        func.coalesce(func.sum(
+            case((Transaction.transaction_type == 'Credit', Transaction.amount), else_=0)
+        ), 0).label('credit'),
+        func.count(Transaction.id).label('count')
+    ).filter(*filters).group_by(category_col).all()
+
     category_breakdown = {}
-    for t in transactions:
-        category = t.user_confirmed_category or t.predicted_category or 'Uncategorized'
-        if category not in category_breakdown:
-            category_breakdown[category] = {'debit': 0, 'credit': 0, 'count': 0}
-        
-        category_breakdown[category]['count'] += 1
-        if t.transaction_type == 'Debit':
-            category_breakdown[category]['debit'] += t.amount
-        else:
-            category_breakdown[category]['credit'] += t.amount
-    
+    for row in breakdown_rows:
+        category_breakdown[row.category] = {
+            'debit': float(row.debit),
+            'credit': float(row.credit),
+            'count': int(row.count)
+        }
+
     return jsonify({
         'total_debit': total_debit,
         'total_credit': total_credit,
         'net': total_credit - total_debit,
-        'transaction_count': len(transactions),
+        'transaction_count': transaction_count,
         'category_breakdown': category_breakdown
     })
 
