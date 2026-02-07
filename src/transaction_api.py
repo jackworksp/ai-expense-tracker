@@ -96,11 +96,12 @@ class DBHandler(logging.Handler):
         except Exception:
             self.handleError(record)
 
-# 4. Database handler
+# 4. Database handler - only ERROR and CRITICAL go to DB to avoid
+# synchronous DB round-trips on every INFO/DEBUG log statement
 db_handler = DBHandler()
-db_handler.setLevel(logging.INFO)
-db_handler.setFormatter(simple_formatter)
-# Add filter to explicitely prevent recursion
+db_handler.setLevel(logging.ERROR)
+db_handler.setFormatter(detailed_formatter)
+# Add filter to explicitly prevent recursion
 db_handler.addFilter(lambda record: record.name not in ['sqlalchemy.engine', 'sql_queries'])
 
 # Update root logger configuration
@@ -114,7 +115,7 @@ logging.getLogger().addHandler(db_handler)
 logger.info(f"📝 Application logs: {os.path.abspath('logs/app.log')}")
 logger.info(f"📝 Error logs: {os.path.abspath('logs/errors.log')}")
 logger.info(f"📝 SQL logs: {os.path.abspath('logs/sql.log')} (when DEBUG_SQL=true)")
-logger.info(f"📝 Database logs: enabled in 'app_logs' table")
+logger.info(f"📝 Database logs: ERROR/CRITICAL only → 'app_logs' table")
 
 # Get the parent directory (project root) for templates and static files
 import pathlib
@@ -132,35 +133,18 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(transactions_bp)
 
 # Request/Response Logging Middleware
+# Condensed to 1 log line per request + 1 per response to avoid DB/IO overhead
 @app.before_request
 def log_request():
-    logger.info("="*80)
-    logger.info(f"📥 INCOMING REQUEST")
-    logger.info(f"Method: {request.method}")
-    logger.info(f"URL: {request.url}")
-    logger.info(f"Path: {request.path}")
-    logger.info(f"Remote Address: {request.remote_addr}")
-    logger.info(f"Headers: {dict(request.headers)}")
-    
-    if request.method in ['POST', 'PUT', 'PATCH']:
-        try:
-            logger.info(f"Request Body: {request.get_json(force=True)}")
-        except:
-            logger.info(f"Request Body (raw): {request.get_data(as_text=True)}")
-    logger.info("="*80)
+    request._start_time = datetime.utcnow()
 
 @app.after_request
 def log_response(response):
-    logger.info("="*80)
-    logger.info(f"📤 OUTGOING RESPONSE")
-    logger.info(f"Status: {response.status}")
-    logger.info(f"Headers: {dict(response.headers)}")
-    try:
-        if response.content_type and 'application/json' in response.content_type:
-            logger.info(f"Response Body: {response.get_data(as_text=True)}")
-    except:
-        pass
-    logger.info("="*80)
+    duration = ""
+    if hasattr(request, '_start_time'):
+        elapsed = (datetime.utcnow() - request._start_time).total_seconds() * 1000
+        duration = f" {elapsed:.0f}ms"
+    logger.info(f"{request.method} {request.path} -> {response.status_code}{duration}")
     return response
 
 @app.errorhandler(Exception)
